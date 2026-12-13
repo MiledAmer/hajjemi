@@ -60,10 +60,43 @@ export async function smsAllowed() {
   return true;
 }
 
-/** Sends a 6-digit code. Returns false if one was sent less than a minute ago.
- * Callers check smsAllowed() first. */
+// textbee free plan: 50 SMS/day, 300/month. Rolling windows, with a margin for
+// tests sent from the textbee dashboard.
+const QUOTAS = [
+  { ms: 60_000, max: 5 }, // bursts
+  { ms: 24 * 60 * 60_000, max: 45 },
+  { ms: 30 * 24 * 60 * 60_000, max: 290 },
+];
+const PER_PHONE_PER_DAY = 5;
+
+/** Books one SMS in the log; null if that would exceed a limit. The row is
+ * inserted before counting so parallel requests can't both slip through. */
+async function reserveSms(phone: string): Promise<string | null> {
+  const { id } = await db.smsLog.create({ data: { phone } });
+  const since = (ms: number) => ({ gt: new Date(Date.now() - ms) });
+  const over = await Promise.all([
+    ...QUOTAS.map(
+      async ({ ms, max }) =>
+        (await db.smsLog.count({ where: { sentAt: since(ms) } })) > max,
+    ),
+    db.smsLog
+      .count({ where: { phone, sentAt: since(24 * 60 * 60_000) } })
+      .then((n) => n > PER_PHONE_PER_DAY),
+  ]);
+  if (!over.includes(true)) return id;
+  await releaseSms(id);
+  return null;
+}
+
+const releaseSms = (id: string) => db.smsLog.deleteMany({ where: { id } });
+
+/** Sends a 6-digit code, unless one was sent less than a minute ago (it is still
+ * usable). Returns false if an SMS limit is reached. Callers check
+ * smsAllowed() first. */
 export async function sendOtp(phoneNumber: string): Promise<boolean> {
   const phone = toTunisianE164(phoneNumber);
+  const reservation = await reserveSms(phone);
+  if (!reservation) return false;
   const code = String(randomInt(1_000_000)).padStart(6, "0");
   const data = {
     codeHash: hashCode(code),
@@ -82,13 +115,17 @@ export async function sendOtp(phoneNumber: string): Promise<boolean> {
       data: { phone, ...data },
       skipDuplicates: true,
     });
-    if (created.count === 0) return false;
+    if (created.count === 0) {
+      await releaseSms(reservation); // nothing sent
+      return true;
+    }
   }
 
   try {
     await sendSms(phone, `Hajjemi: votre code de vérification est ${code}`);
   } catch (error) {
     await db.otp.deleteMany({ where: { phone } }); // let the user retry now
+    await releaseSms(reservation);
     throw error;
   }
   return true;

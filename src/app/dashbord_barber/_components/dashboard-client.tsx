@@ -274,7 +274,8 @@ export function DashboardClient({
   }
 
   /// Runs inside the edit dialog's transition (so the optimistic updates
-  /// below are legal) and resolves to an error message, or null on success.
+  /// below are legal) and resolves to an error message, null on success, or
+  /// "codeSent" when the new phone number must be confirmed by SMS.
   async function saveProfile(updated: {
     name: string;
     bio: string;
@@ -283,6 +284,7 @@ export function DashboardClient({
     phone: string;
     email: string;
     days: Record<DayKey, DayHours>;
+    code?: string;
   }): Promise<string | null> {
     applyProfilePatch({
       businessName: updated.name,
@@ -302,8 +304,10 @@ export function DashboardClient({
       const contact = await updateBarberContact({
         phone: updated.phone,
         email: updated.email,
+        code: updated.code,
       });
       if (contact.error) return contact.error;
+      if (contact.codeSent) return "codeSent";
       const saved = await updateBarberProfile({
         businessName: updated.name,
         bio: updated.bio,

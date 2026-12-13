@@ -50,7 +50,7 @@ export async function sendLoginCode() {
   await clearPhoneVerified();
   try {
     if (!(await smsAllowed())) return { error: TOO_MANY };
-    await sendOtp(user.phone);
+    if (!(await sendOtp(user.phone))) return { error: TOO_MANY };
   } catch (e) {
     console.error("sendLoginCode error:", e);
     return { error: SMS_FAILED };
@@ -76,7 +76,9 @@ export async function requestPasswordReset(input: string) {
   try {
     if (!(await smsAllowed())) return { error: TOO_MANY };
     const user = await db.user.findUnique({ where: { phone: phone.data } });
-    if (user?.clerkId) await sendOtp(phone.data);
+    if (user?.clerkId && !(await sendOtp(phone.data))) {
+      return { error: TOO_MANY };
+    }
   } catch (e) {
     console.error("requestPasswordReset error:", e);
     return { error: SMS_FAILED };

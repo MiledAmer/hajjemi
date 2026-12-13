@@ -52,8 +52,11 @@ export function EditProfileDialog({
 }: {
   lang?: Lang;
   profile: EditableProfile;
-  /** Resolves to an error message to show in the dialog, or null when saved. */
-  onSave: (profile: EditableProfile) => Promise<string | null>;
+  /** Resolves to an error message, null when saved, or "codeSent" when the new
+   * phone number needs the SMS code. */
+  onSave: (
+    profile: EditableProfile & { code?: string },
+  ) => Promise<string | null>;
   onUploadAvatar: (file: File) => Promise<string>;
 }) {
   const s = strings[lang];
@@ -72,6 +75,10 @@ export function EditProfileDialog({
   const [emailError, setEmailError] = useState<string | null>(null);
   const [hoursError, setHoursError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  // The number a code was texted to; editing the field hides the code input.
+  const [codePhone, setCodePhone] = useState<string | null>(null);
+  const [code, setCode] = useState("");
+  const needsCode = codePhone === phone.trim();
   const [isSaving, startSaving] = useTransition();
 
   const handleOpenChange = (next: boolean) => {
@@ -90,6 +97,8 @@ export function EditProfileDialog({
       setHoursError(null);
       setFormError(null);
       setAvatarError(null);
+      setCodePhone(null);
+      setCode("");
     }
   };
 
@@ -160,8 +169,12 @@ export function EditProfileDialog({
         phone: phone.trim(),
         email: email.trim(),
         days,
+        code: needsCode && code.trim() ? code.trim() : undefined,
       });
-      if (error) setFormError(error);
+      // A code is single-use: after any answer, start from an empty field.
+      setCode("");
+      if (error === "codeSent") setCodePhone(phone.trim());
+      else if (error) setFormError(error);
       else setOpen(false);
     });
   };
@@ -270,6 +283,27 @@ export function EditProfileDialog({
               <p className="text-destructive font-label-sm">{phoneError}</p>
             )}
           </div>
+          {needsCode && (
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="edit-profile-code">
+                {lang === "fr" ? "Code reçu par SMS" : "Code elli jek b SMS"}
+              </Label>
+              <Input
+                id="edit-profile-code"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                value={code}
+                onChange={(event) => setCode(event.target.value)}
+                autoFocus
+              />
+              <p className="text-on-surface-variant font-label-sm" role="status">
+                {lang === "fr"
+                  ? "Un code a été envoyé au nouveau numéro. Saisissez-le puis enregistrez."
+                  : "Ba3thnelek code 3al noumrou ejdid. Ektbou w 7afedh."}
+              </p>
+            </div>
+          )}
           <div className="flex flex-col gap-2">
             <Label htmlFor="edit-profile-email">{s.email}</Label>
             <Input

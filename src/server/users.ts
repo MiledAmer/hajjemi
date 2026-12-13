@@ -74,8 +74,9 @@ export async function signupUser(input: z.infer<typeof signupSchema>) {
       if (!(await smsAllowed())) {
         return { error: "Trop de codes demandés. Réessayez plus tard." };
       }
-      // false = a code was sent under a minute ago and is still usable.
-      await sendOtp(data.phone);
+      if (!(await sendOtp(data.phone))) {
+        return { error: "Trop de codes demandés. Réessayez plus tard." };
+      }
     } catch (e) {
       console.error("signupUser sms error:", e);
       return { error: "Impossible d'envoyer le SMS. Réessayez." };
@@ -186,10 +187,17 @@ const contactSchema = z.object({
     .trim()
     .regex(/^\d{8}$/, "Le numéro doit contenir 8 chiffres."),
   email: emailSchema,
+  // SMS code sent to a new phone number: absent on the first submit.
+  code: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, "Le code contient 6 chiffres.")
+    .optional(),
 });
 
 /**
- * Updates the signed-in user's phone + email. The email is the Clerk login
+ * Updates the signed-in user's phone + email. A new phone must be proven with an
+ * SMS code (it is the second factor and the password-reset channel). The email is the Clerk login
  * identifier, so a change is mirrored to Clerk (new address added as verified
  * primary, old ones removed) to keep auth working.
  */
@@ -200,7 +208,7 @@ export async function updateBarberContact(
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Formulaire invalide." };
   }
-  const { phone, email } = parsed.data;
+  const { phone, email, code } = parsed.data;
   const user = await getSessionUser();
   if (!user?.clerkId) return { error: "Non connecté." };
 
@@ -208,6 +216,26 @@ export async function updateBarberContact(
     where: { phone, id: { not: user.id } },
   });
   if (phoneTaken) return { error: "Ce numéro de téléphone est déjà utilisé." };
+
+  if (phone !== user.phone) {
+    try {
+      if (!code) {
+        if (!(await smsAllowed())) {
+          return { error: "Trop de codes demandés. Réessayez plus tard." };
+        }
+        if (!(await sendOtp(phone))) {
+          return { error: "Trop de codes demandés. Réessayez plus tard." };
+        }
+        return { error: null, codeSent: true };
+      }
+      if (!(await validateOtp(phone, code))) {
+        return { error: "Code incorrect ou expiré." };
+      }
+    } catch (e) {
+      console.error("updateBarberContact sms error:", e);
+      return { error: "Impossible de vérifier le numéro. Réessayez." };
+    }
+  }
 
   if (email !== user.email) {
     const client = await clerkClient();
