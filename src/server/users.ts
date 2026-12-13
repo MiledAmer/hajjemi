@@ -1,11 +1,13 @@
 "use server";
 
-import { clerkClient, currentUser } from "@clerk/nextjs/server";
+import { clerkClient } from "@clerk/nextjs/server";
 import { z } from "zod";
 import { db } from "@/server/db";
 import { emailSchema } from "@/lib/email";
 import { personNameSchema, salonNameSchema } from "@/lib/name";
 import { getSessionUser } from "@/server/session";
+import { sendOtp, smsAllowed, validateOtp } from "@/server/sms";
+import { markPhoneVerified } from "@/server/two-factor";
 import { DayOfWeek, Governorate, Role } from "../../generated/prisma";
 
 const signupSchema = z.object({
@@ -19,6 +21,12 @@ const signupSchema = z.object({
   password: z
     .string()
     .min(8, "Le mot de passe doit contenir au moins 8 caractères."),
+  // SMS code: absent on the first submit, which sends it.
+  code: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, "Le code contient 6 chiffres.")
+    .optional(),
   // Barber-only fields
   businessName: salonNameSchema.optional(),
   governorate: z.nativeEnum(Governorate).optional(),
@@ -26,7 +34,8 @@ const signupSchema = z.object({
 });
 
 /**
- * Full sign-up, entirely server-side: validates the form, creates the Clerk
+ * Full sign-up, entirely server-side. Without a code it validates the form and
+ * texts one (codeSent); with a valid code it creates the Clerk
  * user via the backend API (no captcha / no client session involved), then
  * the linked row(s) in our DB. If the DB write fails the Clerk user is
  * deleted so the two stores never diverge. The page signs the user in
@@ -52,6 +61,38 @@ export async function signupUser(input: z.infer<typeof signupSchema>) {
   }
 
   const client = await clerkClient();
+
+  if (!data.code) {
+    try {
+      // Check the email before spending an SMS on a sign-up that would fail.
+      const existing = await client.users.getUserList({
+        emailAddress: [data.email],
+      });
+      if (existing.data.length > 0) {
+        return { error: "Cette adresse e-mail est déjà utilisée." };
+      }
+      if (!(await smsAllowed())) {
+        return { error: "Trop de codes demandés. Réessayez plus tard." };
+      }
+      // false = a code was sent under a minute ago and is still usable.
+      await sendOtp(data.phone);
+    } catch (e) {
+      console.error("signupUser sms error:", e);
+      return { error: "Impossible d'envoyer le SMS. Réessayez." };
+    }
+    return { error: null, codeSent: true };
+  }
+
+  try {
+    if (!(await validateOtp(data.phone, data.code))) {
+      return { error: "Code incorrect ou expiré." };
+    }
+  } catch (e) {
+    console.error("signupUser code check error:", e);
+    return { error: "Erreur lors de la vérification. Réessayez." };
+  }
+  // The code is now used up: later failures tell the form to start over.
+
   let clerkUserId: string;
   try {
     const [firstName, ...rest] = data.name.split(/\s+/);
@@ -74,14 +115,18 @@ export async function signupUser(input: z.infer<typeof signupSchema>) {
       e as { errors?: { message?: string; code?: string }[] }
     ).errors?.[0];
     if (clerkMessage?.code === "form_identifier_exists") {
-      return { error: "Cette adresse e-mail est déjà utilisée." };
+      return { error: "Cette adresse e-mail est déjà utilisée.", codeUsed: true };
     }
     if (clerkMessage?.code === "form_password_pwned") {
       return {
         error: "Ce mot de passe est trop courant, choisissez-en un autre.",
+        codeUsed: true,
       };
     }
-    return { error: clerkMessage?.message ?? "Échec de la création du compte." };
+    return {
+      error: clerkMessage?.message ?? "Échec de la création du compte.",
+      codeUsed: true,
+    };
   }
 
   try {
@@ -120,18 +165,19 @@ export async function signupUser(input: z.infer<typeof signupSchema>) {
     await client.users.deleteUser(clerkUserId).catch(() => undefined);
     // P2002 = unique violation: someone took this phone in the meantime.
     if ((e as { code?: string }).code === "P2002") {
-      return { error: "Ce numéro de téléphone est déjà utilisé." };
+      return {
+        error: "Ce numéro de téléphone est déjà utilisé.",
+        codeUsed: true,
+      };
     }
-    return { error: "Erreur lors de l'enregistrement. Réessayez." };
+    return {
+      error: "Erreur lors de l'enregistrement. Réessayez.",
+      codeUsed: true,
+    };
   }
+  // The phone was just verified: no second SMS for this first session.
+  await markPhoneVerified(clerkUserId);
   return { error: null };
-}
-
-// Role of the signed-in Clerk user, from publicMetadata ({ "role": "barbier" }).
-export async function getSessionRole() {
-  const user = await currentUser();
-  if (!user) return null;
-  return user.publicMetadata.role === "barbier" ? "barbier" : "client";
 }
 
 const contactSchema = z.object({

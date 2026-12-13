@@ -177,6 +177,14 @@ exports.Prisma.SubscriptionScalarFieldEnum = {
   createdAt: 'createdAt'
 };
 
+exports.Prisma.OtpScalarFieldEnum = {
+  phone: 'phone',
+  codeHash: 'codeHash',
+  expiresAt: 'expiresAt',
+  sentAt: 'sentAt',
+  attempts: 'attempts'
+};
+
 exports.Prisma.SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -259,7 +267,8 @@ exports.Prisma.ModelName = {
   BarberProfile: 'BarberProfile',
   BarberAvailability: 'BarberAvailability',
   Appointment: 'Appointment',
-  Subscription: 'Subscription'
+  Subscription: 'Subscription',
+  Otp: 'Otp'
 };
 
 /**

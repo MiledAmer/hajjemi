@@ -242,3 +242,18 @@ model Subscription {
   @@index([barberId, status])
   @@map("subscriptions")
 }
+
+// ---------------------------------------------------------------------------
+// Phone verification
+// ---------------------------------------------------------------------------
+
+/// One pending SMS code per phone number (see src/server/sms.ts).
+model Otp {
+  phone     String   @id
+  codeHash  String
+  expiresAt DateTime
+  sentAt    DateTime
+  attempts  Int      @default(0)
+
+  @@map("otps")
+}

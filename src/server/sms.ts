@@ -1,34 +1,14 @@
-// Ooredoo Developer (CAMARA One-Time-Password SMS) client — sends an OTP by
-// SMS to a Tunisian number and validates it. Spec: CAMARA one-time-password-sms
-//   POST {base}/camara-api/one-time-password-sms/v1rc1/send-code     → { authenticationId }
-//   POST {base}/camara-api/one-time-password-sms/v1rc1/validate-code → 204 on success
-// Auth: OAuth2 client-credentials against the portal's token endpoint.
-// Portal: https://developer.ooredoo.com/ (Tunisia)
+// OTP by SMS through textbee (https://textbee.dev), an SMS gateway that sends
+// from our own Android phone. textbee only delivers text, so the code is
+// generated, stored (hashed) and checked here.
+import { createHash, randomInt } from "node:crypto";
+import { headers } from "next/headers";
 import { env } from "@/env";
+import { db } from "@/server/db";
 
-// ponytail: token cached in module scope; fine for one server process,
-// move to DB/redis if we ever run many instances.
-let cachedToken: { value: string; expiresAt: number } | null = null;
-
-async function getAccessToken(): Promise<string> {
-  if (cachedToken && Date.now() < cachedToken.expiresAt) return cachedToken.value;
-  const res = await fetch(env.OOREDOO_TOKEN_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      grant_type: "client_credentials",
-      client_id: env.OOREDOO_CLIENT_ID,
-      client_secret: env.OOREDOO_CLIENT_SECRET,
-    }),
-  });
-  if (!res.ok) throw new Error(`Ooredoo token request failed: ${res.status}`);
-  const data = (await res.json()) as { access_token: string; expires_in?: number };
-  cachedToken = {
-    value: data.access_token,
-    expiresAt: Date.now() + ((data.expires_in ?? 300) - 30) * 1000,
-  };
-  return data.access_token;
-}
+const TTL_MS = 5 * 60_000;
+const RESEND_AFTER_MS = 60_000;
+const MAX_ATTEMPTS = 5;
 
 /** Normalize a Tunisian number to E.164 (+216XXXXXXXX). Accepts "12345678",
  * "216 12 345 678", "+21612345678". Throws on anything else. */
@@ -41,46 +21,98 @@ export function toTunisianE164(input: string): string {
   return `+216${local}`;
 }
 
-async function camaraPost(path: string, body: unknown): Promise<Response> {
-  const token = await getAccessToken();
-  return fetch(
-    `${env.OOREDOO_API_BASE_URL}/camara-api/one-time-password-sms/v1rc1/${path}`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify(body),
-    },
-  );
-}
+const hashCode = (code: string) =>
+  createHash("sha256").update(code).digest("hex");
 
-/** Sends an OTP SMS. Returns the authenticationId to keep for validation.
- * `message` must contain the {{code}} placeholder (max 160 chars). */
-export async function sendOtp(
-  phoneNumber: string,
-  message = "Hajjem: votre code de vérification est {{code}}",
-): Promise<string> {
-  const res = await camaraPost("send-code", {
-    phoneNumber: toTunisianE164(phoneNumber),
-    message,
+async function sendSms(to: string, message: string): Promise<void> {
+  if (!env.TEXTBEE_API_KEY || !env.TEXTBEE_DEVICE_ID) {
+    throw new Error("textbee is not configured");
+  }
+  const res = await fetch("https://api.textbee.dev/api/v1/gateway/send-sms", {
+    method: "POST",
+    headers: {
+      "x-api-key": env.TEXTBEE_API_KEY,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      deviceId: env.TEXTBEE_DEVICE_ID,
+      recipients: [to],
+      message,
+    }),
   });
   if (!res.ok) {
-    throw new Error(`Ooredoo send-code failed: ${res.status} ${await res.text()}`);
+    throw new Error(`textbee send-sms failed: ${res.status} ${await res.text()}`);
   }
-  const data = (await res.json()) as { authenticationId: string };
-  return data.authenticationId;
 }
 
-/** Validates the code the user typed. Returns true if it matches. */
+// ponytail: per-IP SMS limit kept in memory, so per server instance and reset
+// on restart; move to the DB if we run serverless or several instances. Relies
+// on the host (Vercel, nginx) setting x-forwarded-for.
+const smsByIp = new Map<string, number[]>();
+export async function smsAllowed() {
+  const forwarded = (await headers()).get("x-forwarded-for");
+  const ip = forwarded?.split(",")[0]?.trim() ?? "unknown";
+  const hourAgo = Date.now() - 60 * 60_000;
+  const recent = (smsByIp.get(ip) ?? []).filter((t) => t > hourAgo);
+  // 10, not fewer: many mobile users share one carrier IP.
+  if (recent.length >= 10) return false;
+  smsByIp.set(ip, [...recent, Date.now()]);
+  return true;
+}
+
+/** Sends a 6-digit code. Returns false if one was sent less than a minute ago.
+ * Callers check smsAllowed() first. */
+export async function sendOtp(phoneNumber: string): Promise<boolean> {
+  const phone = toTunisianE164(phoneNumber);
+  const code = String(randomInt(1_000_000)).padStart(6, "0");
+  const data = {
+    codeHash: hashCode(code),
+    expiresAt: new Date(Date.now() + TTL_MS),
+    sentAt: new Date(),
+    attempts: 0,
+  };
+
+  // Replace an old code, or create the first one; both are atomic.
+  const { count } = await db.otp.updateMany({
+    where: { phone, sentAt: { lt: new Date(Date.now() - RESEND_AFTER_MS) } },
+    data,
+  });
+  if (count === 0) {
+    const created = await db.otp.createMany({
+      data: { phone, ...data },
+      skipDuplicates: true,
+    });
+    if (created.count === 0) return false;
+  }
+
+  try {
+    await sendSms(phone, `Hajjemi: votre code de vérification est ${code}`);
+  } catch (error) {
+    await db.otp.deleteMany({ where: { phone } }); // let the user retry now
+    throw error;
+  }
+  return true;
+}
+
+/** True if the code matches. Single use, expires, limited attempts. */
 export async function validateOtp(
-  authenticationId: string,
+  phoneNumber: string,
   code: string,
 ): Promise<boolean> {
-  const res = await camaraPost("validate-code", { authenticationId, code });
-  if (res.ok) return true;
-  // 400 with INVALID_OTP / EXPIRED_OTP etc. = wrong/expired code, not a bug.
-  if (res.status === 400) return false;
-  throw new Error(`Ooredoo validate-code failed: ${res.status} ${await res.text()}`);
+  const phone = toTunisianE164(phoneNumber);
+  // Count the attempt before comparing so parallel guesses can't skip the limit.
+  const { count } = await db.otp.updateMany({
+    where: {
+      phone,
+      expiresAt: { gt: new Date() },
+      attempts: { lt: MAX_ATTEMPTS },
+    },
+    data: { attempts: { increment: 1 } },
+  });
+  if (count === 0) return false;
+
+  const deleted = await db.otp.deleteMany({
+    where: { phone, codeHash: hashCode(code) },
+  });
+  return deleted.count === 1;
 }

@@ -3,15 +3,22 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { useAuth, useSignIn } from "@clerk/nextjs";
-import { Eye, EyeOff, Lock, Mail, Scissors, User } from "lucide-react";
+import { useAuth, useClerk, useSignIn } from "@clerk/nextjs";
+import { Eye, EyeOff, Lock, Mail, Phone, Scissors, User } from "lucide-react";
 
 import { Logo } from "@/components/logo";
+import { OtpField } from "@/components/otp-field";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { getSessionRole } from "@/server/users";
+import {
+  getLoginState,
+  requestPasswordReset,
+  resetPassword,
+  sendLoginCode,
+  verifyLoginCode,
+} from "@/server/auth-sms";
 import { isValidEmail } from "@/lib/email";
 import { cn } from "@/lib/utils";
 
@@ -67,6 +74,7 @@ export default function ConnexionPage() {
   const router = useRouter();
   const { signIn } = useSignIn();
   const { isSignedIn } = useAuth();
+  const { signOut } = useClerk();
 
   // Already signed in when landing here — no reason to see the login form.
   // The ref keeps this from clobbering the redirect that handleSubmit
@@ -74,9 +82,13 @@ export default function ConnexionPage() {
   const signingIn = useRef(false);
   useEffect(() => {
     if (!isSignedIn || signingIn.current) return;
-    getSessionRole()
-      .then((role) => router.replace(landingPath(role ?? "client")))
-      .catch(() => router.replace("/search"));
+    signingIn.current = true;
+    getLoginState()
+      .then((state) => {
+        if (state?.verified) router.replace(landingPath(state.role));
+        else startTransition(startCodeStep);
+      })
+      .catch(() => setError(NETWORK_ERROR));
   }, [isSignedIn, router]);
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
@@ -87,105 +99,133 @@ export default function ConnexionPage() {
 
   // Same email check as the signup pages: validated on blur.
   function validateEmail(value: string) {
-    setEmailError(
-      isValidEmail(value) ? null : "Adresse e-mail invalide.",
-    );
+    setEmailError(isValidEmail(value) ? null : "Adresse e-mail invalide.");
   }
 
-  // Password-reset flow (Clerk resetPasswordEmailCode): null = login form,
-  // "email" = ask for the address, "code" = enter code + new password.
-  const [resetStep, setResetStep] = useState<null | "email" | "code">(null);
-  const [resetCode, setResetCode] = useState("");
+  // Password reset by SMS: null = login form, "phone" = ask for the number,
+  // "code" = enter the code and a new password.
+  const [resetStep, setResetStep] = useState<null | "phone" | "code">(null);
+  const [phone, setPhone] = useState("");
   const [newPassword, setNewPassword] = useState("");
-  const [resetNotice, setResetNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  // Second factor: set once the password is accepted.
+  const [codeStep, setCodeStep] = useState(false);
+
+  async function startCodeStep() {
+    setError(null);
+    setNotice(null);
+    const result = await sendLoginCode();
+    setCodeStep(true);
+    if (result.error) setError(result.error);
+    else
+      setNotice(`Code envoyé au numéro se terminant par ${result.phoneEnd}.`);
+  }
+
+  // Sends the signed-in, SMS-verified user to their area.
+  async function enterApp() {
+    const state = await getLoginState();
+    router.push(landingPath(state?.role ?? "client"));
+  }
+
+  async function passwordSignIn(address: string, secret: string) {
+    // Clear any sign-in attempt left over from a previous failed submit.
+    await signIn.reset();
+    const { error } = await signIn.password({
+      emailAddress: address,
+      password: secret,
+    });
+    if (error) return frClerkError(error);
+    if (signIn.status !== "complete") {
+      return `Connexion incomplète (${signIn.status}). Réessayez.`;
+    }
+    const { error: finalizeError } = await signIn.finalize();
+    return finalizeError ? frClerkError(finalizeError) : null;
+  }
+
+  function run(action: () => Promise<void>) {
+    setError(null);
+    startTransition(async () => {
+      try {
+        await action();
+      } catch (err) {
+        console.error("login failed:", err);
+        setError(NETWORK_ERROR);
+      }
+    });
+  }
+
+  function submitLoginCode(e: React.FormEvent) {
+    e.preventDefault();
+    const form = new FormData(e.target as HTMLFormElement);
+    const code = ((form.get("code") as string) ?? "").trim();
+    run(async () => {
+      const result = await verifyLoginCode(code);
+      if (result.error) setError(result.error);
+      else await enterApp();
+    });
+  }
+
+  function cancelCodeStep() {
+    run(async () => {
+      await signOut({ redirectUrl: "/connexion" });
+      signingIn.current = false;
+      setCodeStep(false);
+      setNotice(null);
+    });
+  }
 
   function sendResetCode(e: React.FormEvent) {
     e.preventDefault();
-    if (!isValidEmail(email)) {
-      setEmailError("Adresse e-mail invalide.");
-      return;
-    }
-    setError(null);
-    setResetNotice(null);
-    startTransition(async () => {
-      try {
-        await signIn.reset();
-        const { error: createError } = await signIn.create({
-          identifier: email,
-        });
-        if (createError) {
-          setError(frClerkError(createError));
-          return;
-        }
-        const { error: sendError } =
-          await signIn.resetPasswordEmailCode.sendCode();
-        if (sendError) {
-          setError(frClerkError(sendError));
-          return;
-        }
-        setResetStep("code");
-        setResetNotice("Un code a été envoyé à votre adresse e-mail.");
-      } catch (err) {
-        console.error("sendResetCode failed:", err);
-        setError(NETWORK_ERROR);
+    setNotice(null);
+    run(async () => {
+      const result = await requestPasswordReset(phone);
+      if (result.error) {
+        setError(result.error);
+        return;
       }
+      setResetStep("code");
+      setNotice("Si ce numéro a un compte, un code vient d'être envoyé.");
     });
   }
 
   function submitNewPassword(e: React.FormEvent) {
     e.preventDefault();
-    if (newPassword.length < 8) {
-      setError("Le mot de passe doit contenir au moins 8 caractères.");
-      return;
-    }
-    setError(null);
-    setResetNotice(null);
-    signingIn.current = true;
-    startTransition(async () => {
-      try {
-        const { error: verifyError } =
-          await signIn.resetPasswordEmailCode.verifyCode({ code: resetCode });
-        if (verifyError) {
-          signingIn.current = false;
-          setError(frClerkError(verifyError));
-          return;
-        }
-        const { error: submitError } =
-          await signIn.resetPasswordEmailCode.submitPassword({
-            password: newPassword,
-          });
-        if (submitError) {
-          signingIn.current = false;
-          setError(frClerkError(submitError));
-          return;
-        }
-        const { error: finalizeError } = await signIn.finalize();
-        if (finalizeError) {
-          signingIn.current = false;
-          setError(frClerkError(finalizeError));
-          return;
-        }
-        const actualRole = await getSessionRole();
-        router.push(landingPath(actualRole ?? "client"));
-      } catch (err) {
-        console.error("submitNewPassword failed:", err);
-        signingIn.current = false;
-        setError(NETWORK_ERROR);
+    const form = new FormData(e.target as HTMLFormElement);
+    const code = ((form.get("code") as string) ?? "").trim();
+    setNotice(null);
+    run(async () => {
+      const result = await resetPassword({
+        phone,
+        code,
+        password: newPassword,
+      });
+      if (result.error !== null) {
+        if (result.codeUsed) setResetStep("phone");
+        setError(result.error);
+        return;
       }
+      signingIn.current = true;
+      const failed = await passwordSignIn(result.email, newPassword);
+      if (failed) {
+        signingIn.current = false;
+        setResetStep(null);
+        setNotice("Mot de passe modifié. Connectez-vous.");
+        return;
+      }
+      await enterApp();
     });
   }
 
   function openReset() {
     setError(null);
-    setResetNotice(null);
-    setResetCode("");
+    setNotice(null);
     setNewPassword("");
-    setResetStep("email");
+    setResetStep("phone");
   }
 
   function backToLogin() {
     setError(null);
-    setResetNotice(null);
+    setNotice(null);
     setResetStep(null);
   }
 
@@ -195,44 +235,15 @@ export default function ConnexionPage() {
       setEmailError("Adresse e-mail invalide.");
       return;
     }
-    setError(null);
     signingIn.current = true;
-    startTransition(async () => {
-      try {
-        // Clear any sign-in attempt left over from a previous failed submit.
-        await signIn.reset();
-        const { error } = await signIn.password({
-          emailAddress: email,
-          password,
-        });
-        if (error) {
-          console.error("signIn.password error:", error);
-          signingIn.current = false;
-          setError(frClerkError(error));
-          return;
-        }
-        if (signIn.status !== "complete") {
-          console.error("Unhandled sign-in status:", signIn.status);
-          signingIn.current = false;
-          setError(`Connexion incomplète (${signIn.status}). Réessayez.`);
-          return;
-        }
-        const { error: finalizeError } = await signIn.finalize();
-        if (finalizeError) {
-          console.error("signIn.finalize error:", finalizeError);
-          signingIn.current = false;
-          setError(frClerkError(finalizeError));
-          return;
-        }
-        // The account's real role (Clerk publicMetadata, read server-side)
-        // decides where it lands — there is no role to pick on this page.
-        const actualRole = await getSessionRole();
-        router.push(landingPath(actualRole ?? "client"));
-      } catch (err) {
-        console.error("login failed:", err);
+    run(async () => {
+      const failed = await passwordSignIn(email, password);
+      if (failed) {
         signingIn.current = false;
-        setError(NETWORK_ERROR);
+        setError(failed);
+        return;
       }
+      await startCodeStep();
     });
   }
 
@@ -264,151 +275,187 @@ export default function ConnexionPage() {
         <Card className="p-stack-lg shadow-lg">
           <CardHeader className="px-0">
             <CardTitle className="font-headline-md text-headline-md text-on-surface">
-              {resetStep === null
-                ? "Connexion"
-                : "Réinitialiser le mot de passe"}
+              {codeStep
+                ? "Vérification"
+                : resetStep === null
+                  ? "Connexion"
+                  : "Réinitialiser le mot de passe"}
             </CardTitle>
           </CardHeader>
           <CardContent className="px-0">
-            {resetStep === null ? (
-              <>
-            <form className="space-y-gutter" onSubmit={handleSubmit} noValidate>
-              {/* Email Field */}
-              <div className="space-y-stack-sm">
-                <Label htmlFor="email">Adresse e-mail</Label>
-                <div className="gold-glow relative">
-                  <Mail className="text-outline pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
-                  <Input
-                    id="email"
-                    placeholder="vous@exemple.com"
-                    type="email"
-                    autoComplete="email"
-                    aria-invalid={!!emailError}
-                    className="h-auto rounded-lg py-3 pl-10"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    onBlur={(e) => validateEmail(e.target.value)}
-                    required
-                  />
-                </div>
-                {emailError && (
-                  <p className="font-label-sm text-sm text-red-400" role="alert">
-                    {emailError}
+            {codeStep ? (
+              <form
+                className="space-y-gutter"
+                onSubmit={submitLoginCode}
+                noValidate
+              >
+                {notice && (
+                  <p
+                    className="font-body-md text-sm text-green-400"
+                    role="status"
+                  >
+                    {notice}
                   </p>
                 )}
-              </div>
-
-              {/* Password Field */}
-              <div className="space-y-stack-sm">
-                <div className="flex items-center justify-between">
-                  <Label htmlFor="password">Mot de passe</Label>
-                  <button
-                    type="button"
-                    onClick={openReset}
-                    className="font-label-sm text-label-sm text-primary transition-opacity hover:opacity-80"
-                  >
-                    Mot de passe oublié ?
-                  </button>
-                </div>
-                <div className="gold-glow relative">
-                  <Lock className="text-outline pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
-                  <Input
-                    id="password"
-                    placeholder="••••••••"
-                    type={showPassword ? "text" : "password"}
-                    autoComplete="current-password"
-                    className="h-auto rounded-lg py-3 pr-10 pl-10"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                  />
-                  <button
-                    className="text-outline hover:text-primary absolute top-1/2 right-3 -translate-y-1/2 transition-colors"
-                    type="button"
-                    aria-label={
-                      showPassword
-                        ? "Masquer le mot de passe"
-                        : "Afficher le mot de passe"
-                    }
-                    onClick={() => setShowPassword((v) => !v)}
-                  >
-                    {showPassword ? (
-                      <EyeOff className="size-4" />
-                    ) : (
-                      <Eye className="size-4" />
+                <OtpField
+                  restartLabel="Renvoyer le code"
+                  onRestart={() => run(startCodeStep)}
+                />
+                {error && (
+                  <p className="font-body-md text-sm text-red-400" role="alert">
+                    {error}
+                  </p>
+                )}
+                <Button
+                  className="mt-base font-headline-md text-headline-md h-auto w-full rounded-lg py-4"
+                  type="submit"
+                  disabled={pending}
+                >
+                  {pending ? "Veuillez patienter..." : "Vérifier"}
+                </Button>
+                <button
+                  type="button"
+                  onClick={cancelCodeStep}
+                  className="font-label-sm text-label-sm text-on-surface-variant hover:text-primary w-full text-center transition-colors"
+                >
+                  Retour à la connexion
+                </button>
+              </form>
+            ) : resetStep === null ? (
+              <>
+                <form
+                  className="space-y-gutter"
+                  onSubmit={handleSubmit}
+                  noValidate
+                >
+                  {/* Email Field */}
+                  <div className="space-y-stack-sm">
+                    <Label htmlFor="email">Adresse e-mail</Label>
+                    <div className="gold-glow relative">
+                      <Mail className="text-outline pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
+                      <Input
+                        id="email"
+                        placeholder="vous@exemple.com"
+                        type="email"
+                        autoComplete="email"
+                        aria-invalid={!!emailError}
+                        className="h-auto rounded-lg py-3 pl-10"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        onBlur={(e) => validateEmail(e.target.value)}
+                        required
+                      />
+                    </div>
+                    {emailError && (
+                      <p
+                        className="font-label-sm text-sm text-red-400"
+                        role="alert"
+                      >
+                        {emailError}
+                      </p>
                     )}
-                  </button>
-                </div>
-              </div>
+                  </div>
 
-              {error && (
-                <p className="font-body-md text-sm text-red-400" role="alert">
-                  {error}
-                </p>
-              )}
+                  {/* Password Field */}
+                  <div className="space-y-stack-sm">
+                    <div className="flex items-center justify-between">
+                      <Label htmlFor="password">Mot de passe</Label>
+                      <button
+                        type="button"
+                        onClick={openReset}
+                        className="font-label-sm text-label-sm text-primary transition-opacity hover:opacity-80"
+                      >
+                        Mot de passe oublié ?
+                      </button>
+                    </div>
+                    <div className="gold-glow relative">
+                      <Lock className="text-outline pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
+                      <Input
+                        id="password"
+                        placeholder="••••••••"
+                        type={showPassword ? "text" : "password"}
+                        autoComplete="current-password"
+                        className="h-auto rounded-lg py-3 pr-10 pl-10"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        required
+                      />
+                      <button
+                        className="text-outline hover:text-primary absolute top-1/2 right-3 -translate-y-1/2 transition-colors"
+                        type="button"
+                        aria-label={
+                          showPassword
+                            ? "Masquer le mot de passe"
+                            : "Afficher le mot de passe"
+                        }
+                        onClick={() => setShowPassword((v) => !v)}
+                      >
+                        {showPassword ? (
+                          <EyeOff className="size-4" />
+                        ) : (
+                          <Eye className="size-4" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
 
-              {/* Action Button */}
-              <Button
-                className="mt-base font-headline-md text-headline-md h-auto w-full rounded-lg py-4"
-                type="submit"
-                disabled={pending}
-              >
-                {pending ? "Veuillez patienter..." : "Se connecter"}
-              </Button>
-            </form>
+                  {notice && (
+                    <p
+                      className="font-body-md text-sm text-green-400"
+                      role="status"
+                    >
+                      {notice}
+                    </p>
+                  )}
+                  {error && (
+                    <p
+                      className="font-body-md text-sm text-red-400"
+                      role="alert"
+                    >
+                      {error}
+                    </p>
+                  )}
+
+                  {/* Action Button */}
+                  <Button
+                    className="mt-base font-headline-md text-headline-md h-auto w-full rounded-lg py-4"
+                    type="submit"
+                    disabled={pending}
+                  >
+                    {pending ? "Veuillez patienter..." : "Se connecter"}
+                  </Button>
+                </form>
               </>
             ) : (
               <form
                 className="space-y-gutter"
-                onSubmit={resetStep === "email" ? sendResetCode : submitNewPassword}
+                onSubmit={
+                  resetStep === "phone" ? sendResetCode : submitNewPassword
+                }
                 noValidate
               >
-                {/* Email (step 1) */}
+                {/* Phone (step 1) */}
                 <div className="space-y-stack-sm">
-                  <Label htmlFor="reset-email">Adresse e-mail</Label>
+                  <Label htmlFor="reset-phone">Numéro de téléphone</Label>
                   <div className="gold-glow relative">
-                    <Mail className="text-outline pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
+                    <Phone className="text-outline pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
                     <Input
-                      id="reset-email"
-                      placeholder="vous@exemple.com"
-                      type="email"
-                      autoComplete="email"
-                      aria-invalid={!!emailError}
+                      id="reset-phone"
+                      placeholder="22123456"
+                      type="tel"
+                      autoComplete="tel-national"
                       className="h-auto rounded-lg py-3 pl-10"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      onBlur={(e) => validateEmail(e.target.value)}
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
                       disabled={resetStep === "code"}
                       required
                     />
                   </div>
-                  {emailError && resetStep === "email" && (
-                    <p
-                      className="font-label-sm text-sm text-red-400"
-                      role="alert"
-                    >
-                      {emailError}
-                    </p>
-                  )}
                 </div>
 
                 {resetStep === "code" && (
                   <>
-                    {/* Verification code */}
-                    <div className="space-y-stack-sm">
-                      <Label htmlFor="reset-code">Code de vérification</Label>
-                      <div className="gold-glow relative">
-                        <Input
-                          id="reset-code"
-                          placeholder="123456"
-                          inputMode="numeric"
-                          className="h-auto rounded-lg py-3"
-                          value={resetCode}
-                          onChange={(e) => setResetCode(e.target.value)}
-                          required
-                        />
-                      </div>
-                    </div>
+                    <OtpField onRestart={() => setResetStep("phone")} />
 
                     {/* New password */}
                     <div className="space-y-stack-sm">
@@ -447,12 +494,12 @@ export default function ConnexionPage() {
                   </>
                 )}
 
-                {resetNotice && (
+                {notice && (
                   <p
                     className="font-body-md text-sm text-green-400"
                     role="status"
                   >
-                    {resetNotice}
+                    {notice}
                   </p>
                 )}
                 {error && (
@@ -468,7 +515,7 @@ export default function ConnexionPage() {
                 >
                   {pending
                     ? "Veuillez patienter..."
-                    : resetStep === "email"
+                    : resetStep === "phone"
                       ? "Envoyer le code"
                       : "Réinitialiser"}
                 </Button>
@@ -486,11 +533,13 @@ export default function ConnexionPage() {
 
         {/* Sign-up: a labelled divider, then two equal secondary actions —
             clearly below the primary "Se connecter" so they don't compete. */}
-        {resetStep === null && (
+        {resetStep === null && !codeStep && (
           <footer className="mt-stack-lg">
             <div className="text-on-surface-variant mb-stack-md flex items-center gap-3">
               <span className="bg-outline-variant/50 h-px flex-1" />
-              <span className="font-body-md text-sm">Pas encore de compte ?</span>
+              <span className="font-body-md text-sm">
+                Pas encore de compte ?
+              </span>
               <span className="bg-outline-variant/50 h-px flex-1" />
             </div>
             <div className="grid grid-cols-2 gap-3">

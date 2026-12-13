@@ -7,6 +7,7 @@ import { useSignIn } from "@clerk/nextjs";
 import { Eye, EyeOff, Lock, Mail, Phone, User } from "lucide-react";
 
 import { Logo } from "@/components/logo";
+import { OtpField } from "@/components/otp-field";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -33,6 +34,7 @@ export default function InscriptionClientPage() {
   const [submitting, startSubmit] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
+  const [codeSent, setCodeSent] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<
     Record<string, string | null>
   >({});
@@ -51,18 +53,29 @@ export default function InscriptionClientPage() {
     );
     setFieldErrors(errors);
     if (Object.values(errors).some(Boolean)) return;
+    const code = codeSent ? field("code").trim() : undefined;
+    if (code === "") {
+      setError("Entrez le code reçu par SMS.");
+      return;
+    }
     startSubmit(async () => {
       try {
         // Account creation happens fully server-side (Clerk + DB together).
-        const { error: signupError } = await signupUser({
+        const result = await signupUser({
+          code,
           role: "client",
           name: field("fullname"),
           phone: field("phone"),
           email: field("email"),
           password: field("password"),
         });
-        if (signupError) {
-          setError(signupError);
+        if (result.error) {
+          if (result.codeUsed) setCodeSent(false);
+          setError(result.error);
+          return;
+        }
+        if (result.codeSent) {
+          setCodeSent(true);
           return;
         }
         // Then a normal sign-in to open the session.
@@ -233,6 +246,8 @@ export default function InscriptionClientPage() {
                 )}
               </div>
 
+              {codeSent && <OtpField onRestart={() => setCodeSent(false)} />}
+
               {error && (
                 <p className="font-body-md text-sm text-red-400" role="alert">
                   {error}
@@ -245,7 +260,11 @@ export default function InscriptionClientPage() {
                 type="submit"
                 disabled={submitting}
               >
-                {submitting ? "Traitement..." : "Créer mon compte"}
+                {submitting
+                  ? "Traitement..."
+                  : codeSent
+                    ? "Créer mon compte"
+                    : "Recevoir le code SMS"}
               </Button>
             </form>
           </CardContent>

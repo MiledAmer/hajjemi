@@ -24,11 +24,10 @@ export const env = createEnv({
     // Optional until we have real credentials; payments fail at runtime without them.
     FLOUCI_APP_TOKEN: z.string().min(1).optional(),
     FLOUCI_APP_SECRET: z.string().min(1).optional(),
-    // Ooredoo Developer (CAMARA OTP SMS) — see src/server/sms.ts.
-    OOREDOO_CLIENT_ID: z.string().min(1),
-    OOREDOO_CLIENT_SECRET: z.string().min(1),
-    OOREDOO_TOKEN_URL: z.string().url(),
-    OOREDOO_API_BASE_URL: z.string().url(),
+    // textbee SMS gateway (OTP codes) — see src/server/sms.ts.
+    // Optional like Flouci: sending fails at runtime without them.
+    TEXTBEE_API_KEY: z.string().min(1).optional(),
+    TEXTBEE_DEVICE_ID: z.string().min(1).optional(),
     // Clerk auth (email + password sign-in).
     CLERK_SECRET_KEY: z.string().min(1),
   },
@@ -57,10 +56,8 @@ export const env = createEnv({
     R2_PUBLIC_URL: process.env.R2_PUBLIC_URL,
     FLOUCI_APP_TOKEN: process.env.FLOUCI_APP_TOKEN,
     FLOUCI_APP_SECRET: process.env.FLOUCI_APP_SECRET,
-    OOREDOO_CLIENT_ID: process.env.OOREDOO_CLIENT_ID,
-    OOREDOO_CLIENT_SECRET: process.env.OOREDOO_CLIENT_SECRET,
-    OOREDOO_TOKEN_URL: process.env.OOREDOO_TOKEN_URL,
-    OOREDOO_API_BASE_URL: process.env.OOREDOO_API_BASE_URL,
+    TEXTBEE_API_KEY: process.env.TEXTBEE_API_KEY,
+    TEXTBEE_DEVICE_ID: process.env.TEXTBEE_DEVICE_ID,
     CLERK_SECRET_KEY: process.env.CLERK_SECRET_KEY,
     NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:
       process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY,

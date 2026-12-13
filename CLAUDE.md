@@ -49,7 +49,7 @@ check `package.json` before relying on them.
   can only see `NEXT_PUBLIC_`-prefixed vars.
 - **Server code split (security-relevant)**: every export of a `"use server"` file is a public endpoint the
   browser can call. Only `appointments.ts`, `barber-profiles.ts`, `barber-availability.ts`, `uploads.ts` and
-  `users.ts` carry the directive, and each action derives the caller from the Clerk session and checks
+  `users.ts` and `auth-sms.ts` carry the directive, and each action derives the caller from the Clerk session and checks
   ownership itself (never trust ids/status/price from the client). Read helpers for server components live in
   plain modules with no directive: `server/queries.ts` (data) and `server/session.ts` (`getSessionUser`,
   `getSessionBarberProfile`); `server/subscriptions.ts` is also plain so a plan can only be activated from the
@@ -101,7 +101,11 @@ booking, barber profiles/dashboard, and subscription plans are all unbuilt featu
 
 Don't introduce a different provider (e.g. Twilio, S3) for these without checking with the user first:
 
-- **SMS OTP** (phone verification for signup/login): Ooredoo Developer. Not yet implemented.
+- **SMS OTP** (phone verification for signup/login): textbee (`src/server/sms.ts`, sends from our own
+  Android phone). Both sign-up pages verify the phone
+  through `signupUser`. Login is email + password then an SMS code, and password reset is by SMS
+  (`src/server/auth-sms.ts`). The second factor is a signed cookie (`server/two-factor.ts`) enforced in
+  `server/session.ts`: always identify the caller through it, never through Clerk `auth()` alone.
 - **Image storage** (barber avatar only — no shop gallery): Cloudflare R2, S3-compatible, via
   `@aws-sdk/client-s3`. Client + upload/delete helpers live in `src/server/r2.ts` (needs `R2_ACCOUNT_ID`,
   `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_PUBLIC_URL` in `.env` — see

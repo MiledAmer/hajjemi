@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 
 import { Logo } from "@/components/logo";
+import { OtpField } from "@/components/otp-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -81,6 +82,7 @@ export default function InscriptionBarbierPage() {
   const [submitting, startSubmit] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
+  const [codeSent, setCodeSent] = useState(false);
   const [cityChosen, setCityChosen] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<
     Record<string, string | null>
@@ -102,10 +104,16 @@ export default function InscriptionBarbierPage() {
     );
     setFieldErrors(errors);
     if (Object.values(errors).some(Boolean)) return;
+    const code = codeSent ? field("code").trim() : undefined;
+    if (code === "") {
+      setError("Entrez le code reçu par SMS.");
+      return;
+    }
     startSubmit(async () => {
       try {
         // Account creation happens fully server-side (Clerk + DB together).
-        const { error: signupError } = await signupUser({
+        const result = await signupUser({
+          code,
           role: "barbier",
           name: field("manager_name"),
           phone: field("phone"),
@@ -115,8 +123,13 @@ export default function InscriptionBarbierPage() {
           governorate: field("city") as Governorate,
           address: field("address").trim() || undefined,
         });
-        if (signupError) {
-          setError(signupError);
+        if (result.error) {
+          if (result.codeUsed) setCodeSent(false);
+          setError(result.error);
+          return;
+        }
+        if (result.codeSent) {
+          setCodeSent(true);
           return;
         }
         // Then a normal sign-in to open the session.
@@ -342,6 +355,8 @@ export default function InscriptionBarbierPage() {
               )}
             </div>
 
+            {codeSent && <OtpField onRestart={() => setCodeSent(false)} />}
+
             {error && (
               <p className="font-body-md text-sm text-red-400" role="alert">
                 {error}
@@ -359,7 +374,7 @@ export default function InscriptionBarbierPage() {
                   <RefreshCw className="size-4 animate-spin" />
                 ) : (
                   <span className="font-label-md text-label-md tracking-widest uppercase">
-                    Créer mon compte
+                    {codeSent ? "Créer mon compte" : "Recevoir le code SMS"}
                   </span>
                 )}
               </Button>
