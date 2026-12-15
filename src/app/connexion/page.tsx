@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useAuth, useClerk, useSignIn } from "@clerk/nextjs";
-import { Phone, Scissors, User } from "lucide-react";
+import { Mail, Phone, Scissors, User } from "lucide-react";
 
 import { Logo } from "@/components/logo";
 import { OtpField } from "@/components/otp-field";
@@ -13,6 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
+  confirmEmailLogin,
   getLoginState,
   requestLoginCode,
   sendLoginCode,
@@ -49,6 +50,7 @@ function landingPath(role: "client" | "barbier") {
 }
 
 const LOGIN_FAILED = "Connexion impossible. Réessayez.";
+const BAD_CODE = "Code incorrect ou expiré.";
 const NETWORK_ERROR =
   "Impossible de contacter le serveur. Vérifiez votre connexion et réessayez.";
 
@@ -74,10 +76,14 @@ export default function ConnexionPage() {
   }, [isSignedIn, router]);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  // SMS is the login; email (code sent by Clerk) is the barbers' fallback
+  // when they no longer have their phone.
+  const [method, setMethod] = useState<"phone" | "email">("phone");
   const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
-  // Phone login: false = ask for the number, true = enter the code.
-  const [phoneCodeSent, setPhoneCodeSent] = useState(false);
+  // false = ask for the number / address, true = enter the code.
+  const [codeSent, setCodeSent] = useState(false);
   // Code step for a Clerk session that has not passed the SMS check yet.
   const [codeStep, setCodeStep] = useState(false);
 
@@ -137,26 +143,69 @@ export default function ConnexionPage() {
     });
   }
 
-  function sendPhoneCode(e: React.FormEvent) {
+  function switchMethod() {
+    setMethod((m) => (m === "phone" ? "email" : "phone"));
+    setCodeSent(false);
+    setError(null);
+    setNotice(null);
+  }
+
+  function sendCode(e: React.FormEvent) {
     e.preventDefault();
     setNotice(null);
     run(async () => {
+      if (method === "email") {
+        await signIn.reset();
+        const { error } = await signIn.emailCode.sendCode({
+          emailAddress: email.trim(),
+        });
+        // An unknown address gets the same answer, as for phone numbers.
+        if (error && error.code !== "form_identifier_not_found") {
+          setError(LOGIN_FAILED);
+          return;
+        }
+        setCodeSent(true);
+        setNotice("Si cette adresse a un compte, un code vient d'être envoyé.");
+        return;
+      }
       const result = await requestLoginCode(phone);
       if (result.error) {
         setError(result.error);
         return;
       }
-      setPhoneCodeSent(true);
+      setCodeSent(true);
       setNotice("Si ce numéro a un compte, un code vient d'être envoyé.");
     });
   }
 
-  function submitPhoneCode(e: React.FormEvent) {
+  function submitCode(e: React.FormEvent) {
     e.preventDefault();
     const form = new FormData(e.target as HTMLFormElement);
     const code = ((form.get("code") as string) ?? "").trim();
     setNotice(null);
     run(async () => {
+      if (method === "email") {
+        signingIn.current = true;
+        const { error } = await signIn.emailCode.verifyCode({ code });
+        if (error || signIn.status !== "complete") {
+          signingIn.current = false;
+          setError(BAD_CODE);
+          return;
+        }
+        const { error: finalizeError } = await signIn.finalize();
+        const confirmed = finalizeError
+          ? { error: LOGIN_FAILED }
+          : await confirmEmailLogin();
+        if (confirmed.error) {
+          if (!finalizeError) await signOut({ redirectUrl: "/connexion" });
+          signingIn.current = false;
+          setCodeSent(false);
+          setError(confirmed.error);
+          return;
+        }
+        await enterApp();
+        return;
+      }
       const result = await verifyPhoneLogin({ phone, code });
       if (result.error !== null) {
         setError(result.error);
@@ -246,29 +295,61 @@ export default function ConnexionPage() {
             ) : (
               <form
                 className="space-y-gutter"
-                onSubmit={phoneCodeSent ? submitPhoneCode : sendPhoneCode}
+                onSubmit={codeSent ? submitCode : sendCode}
                 noValidate
               >
-                <div className="space-y-stack-sm">
-                  <Label htmlFor="phone">Numéro de téléphone</Label>
-                  <div className="gold-glow relative">
-                    <Phone className="text-outline pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
-                    <Input
-                      id="phone"
-                      placeholder="22123456"
-                      type="tel"
-                      autoComplete="tel-national"
-                      className="h-auto rounded-lg py-3 pl-10"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      disabled={phoneCodeSent}
-                      required
-                    />
+                {method === "phone" ? (
+                  <div className="space-y-stack-sm">
+                    <Label htmlFor="phone">Numéro de téléphone</Label>
+                    <div className="gold-glow relative">
+                      <Phone className="text-outline pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
+                      <Input
+                        id="phone"
+                        placeholder="22123456"
+                        type="tel"
+                        autoComplete="tel-national"
+                        className="h-auto rounded-lg py-3 pl-10"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        disabled={codeSent}
+                        required
+                      />
+                    </div>
                   </div>
-                </div>
+                ) : (
+                  <div className="space-y-stack-sm">
+                    <Label htmlFor="email">Adresse e-mail du barbier</Label>
+                    <div className="gold-glow relative">
+                      <Mail className="text-outline pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
+                      <Input
+                        id="email"
+                        placeholder="vous@exemple.com"
+                        type="email"
+                        autoComplete="email"
+                        className="h-auto rounded-lg py-3 pl-10"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        disabled={codeSent}
+                        required
+                      />
+                    </div>
+                  </div>
+                )}
 
-                {phoneCodeSent && (
-                  <OtpField onRestart={() => setPhoneCodeSent(false)} />
+                {codeSent && (
+                  <OtpField
+                    label={
+                      method === "phone"
+                        ? "Code reçu par SMS"
+                        : "Code reçu par e-mail"
+                    }
+                    restartLabel={
+                      method === "phone"
+                        ? "Modifier le numéro ou renvoyer le code"
+                        : "Modifier l'adresse ou renvoyer le code"
+                    }
+                    onRestart={() => setCodeSent(false)}
+                  />
                 )}
 
                 {notice && (
@@ -292,10 +373,19 @@ export default function ConnexionPage() {
                 >
                   {pending
                     ? "Veuillez patienter..."
-                    : phoneCodeSent
+                    : codeSent
                       ? "Se connecter"
                       : "Recevoir le code"}
                 </Button>
+                <button
+                  type="button"
+                  onClick={switchMethod}
+                  className="font-label-sm text-label-sm text-on-surface-variant hover:text-primary w-full text-center transition-colors"
+                >
+                  {method === "phone"
+                    ? "Barbier sans accès à son téléphone ? Code par e-mail"
+                    : "Se connecter par SMS"}
+                </button>
               </form>
             )}
           </CardContent>

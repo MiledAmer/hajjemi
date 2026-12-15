@@ -1,17 +1,19 @@
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-/** SMS code step of the sign-up and login forms (read from the form as "code"). */
+/** Code step of the sign-up and login forms (read from the form as "code"). */
 export function OtpField({
   onRestart,
   restartLabel = "Modifier le numéro ou renvoyer le code",
+  label = "Code reçu par SMS",
 }: {
   onRestart: () => void;
   restartLabel?: string;
+  label?: string;
 }) {
   return (
     <div className="space-y-stack-sm">
-      <Label htmlFor="code">Code reçu par SMS</Label>
+      <Label htmlFor="code">{label}</Label>
       <Input
         id="code"
         name="code"

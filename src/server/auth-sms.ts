@@ -69,6 +69,30 @@ export async function verifyLoginCode(input: string) {
   return { error: null };
 }
 
+/**
+ * Barber fallback when the phone is lost: Clerk has just signed them in with a
+ * code sent to their email. Accepted only for a barber whose Clerk account has
+ * no password and whose first factor is minutes old, so that factor can only
+ * be our SMS ticket or Clerk's email code, never an old password.
+ */
+export async function confirmEmailLogin() {
+  const { userId, factorVerificationAge } = await auth();
+  if (!userId) return { error: "Non connecté." };
+  const user = await db.user.findUnique({ where: { clerkId: userId } });
+  if (user?.role !== "BARBER") {
+    return { error: "La connexion par e-mail est réservée aux barbiers." };
+  }
+  const age = factorVerificationAge?.[0] ?? -1;
+  const clerkUser = await (await clerkClient()).users.getUser(userId);
+  if (age < 0 || age > 5 || clerkUser.passwordEnabled) {
+    return {
+      error: "Connexion par e-mail impossible pour ce compte. Contactez-nous.",
+    };
+  }
+  await markPhoneVerified(userId);
+  return { error: null };
+}
+
 /** Phone login, step 1. Same answer whether or not the number exists. */
 export async function requestLoginCode(input: string) {
   const phone = phoneSchema.safeParse(input);
