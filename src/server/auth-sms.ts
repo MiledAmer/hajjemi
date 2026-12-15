@@ -5,7 +5,7 @@ import { auth, clerkClient } from "@clerk/nextjs/server";
 import { z } from "zod";
 import { emailSchema } from "@/lib/email";
 import { db } from "@/server/db";
-import { sendOtp, smsAllowed, validateOtp } from "@/server/sms";
+import { codeRequestLimit, sendOtp, validateOtp } from "@/server/sms";
 import {
   clearPhoneVerified,
   isPhoneVerified,
@@ -22,7 +22,6 @@ const codeSchema = z
   .regex(/^\d{6}$/, "Le code contient 6 chiffres.");
 
 const SMS_FAILED = "Impossible d'envoyer le SMS. Réessayez.";
-const TOO_MANY = "Trop de codes demandés. Réessayez plus tard.";
 const BAD_CODE = "Code incorrect ou expiré.";
 
 async function signedInUser() {
@@ -50,8 +49,8 @@ export async function sendLoginCode() {
   }
   await clearPhoneVerified();
   try {
-    if (!(await smsAllowed())) return { error: TOO_MANY };
-    if (!(await sendOtp(user.phone))) return { error: TOO_MANY };
+    const blocked = (await codeRequestLimit()) ?? (await sendOtp(user.phone));
+    if (blocked) return { error: blocked };
   } catch (e) {
     console.error("sendLoginCode error:", e);
     return { error: SMS_FAILED };
@@ -103,10 +102,12 @@ export async function requestLoginCode(input: string) {
   const phone = phoneSchema.safeParse(input);
   if (!phone.success) return { error: "Le numéro doit contenir 8 chiffres." };
   try {
-    if (!(await smsAllowed())) return { error: TOO_MANY };
+    const limited = await codeRequestLimit();
+    if (limited) return { error: limited };
     const user = await db.user.findUnique({ where: { phone: phone.data } });
     if (!user?.clerkId) return { error: "Aucun compte n'est lié à ce numéro." };
-    if (!(await sendOtp(phone.data))) return { error: TOO_MANY };
+    const blocked = await sendOtp(phone.data);
+    if (blocked) return { error: blocked };
   } catch (e) {
     console.error("requestLoginCode error:", e);
     return { error: SMS_FAILED };
@@ -119,7 +120,8 @@ export async function requestLoginCode(input: string) {
 export async function checkBarberEmail(input: string) {
   const email = emailSchema.safeParse(input);
   if (!email.success) return { error: "Adresse e-mail invalide." };
-  if (!(await smsAllowed())) return { error: TOO_MANY };
+  const limited = await codeRequestLimit();
+  if (limited) return { error: limited };
   const barber = await db.user.findFirst({
     where: {
       email: { equals: email.data, mode: "insensitive" },

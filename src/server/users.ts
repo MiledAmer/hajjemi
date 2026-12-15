@@ -1,12 +1,13 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { clerkClient } from "@clerk/nextjs/server";
 import { z } from "zod";
 import { db } from "@/server/db";
 import { emailSchema } from "@/lib/email";
 import { personNameSchema, salonNameSchema } from "@/lib/name";
 import { getSessionUser } from "@/server/session";
-import { sendOtp, smsAllowed, validateOtp } from "@/server/sms";
+import { codeRequestLimit, sendOtp, validateOtp } from "@/server/sms";
 import { markPhoneVerified } from "@/server/two-factor";
 import { DayOfWeek, Governorate, Role } from "../../generated/prisma";
 
@@ -69,12 +70,8 @@ export async function signupUser(input: z.infer<typeof signupSchema>) {
       if (existing && existing.data.length > 0) {
         return { error: "Cette adresse e-mail est déjà utilisée." };
       }
-      if (!(await smsAllowed())) {
-        return { error: "Trop de codes demandés. Réessayez plus tard." };
-      }
-      if (!(await sendOtp(data.phone))) {
-        return { error: "Trop de codes demandés. Réessayez plus tard." };
-      }
+      const blocked = (await codeRequestLimit()) ?? (await sendOtp(data.phone));
+      if (blocked) return { error: blocked };
     } catch (e) {
       console.error("signupUser sms error:", e);
       return { error: "Impossible d'envoyer le SMS. Réessayez." };
@@ -97,6 +94,9 @@ export async function signupUser(input: z.infer<typeof signupSchema>) {
     const [firstName, ...rest] = data.name.split(/\s+/);
     const clerkUser = await client.users.createUser({
       emailAddress: data.email ? [data.email] : undefined,
+      // Clerk only accepts a sign-in ticket for a user with an identifier, and
+      // clients have no email: give everyone a random, never-shown username.
+      username: `u_${randomUUID().replaceAll("-", "")}`,
       firstName,
       lastName: rest.join(" ") || undefined,
       // Barbers start on BASIC; mirrored here so plan is readable from the
@@ -226,12 +226,8 @@ export async function updateBarberContact(
   if (phone !== user.phone) {
     try {
       if (!code) {
-        if (!(await smsAllowed())) {
-          return { error: "Trop de codes demandés. Réessayez plus tard." };
-        }
-        if (!(await sendOtp(phone))) {
-          return { error: "Trop de codes demandés. Réessayez plus tard." };
-        }
+        const blocked = (await codeRequestLimit()) ?? (await sendOtp(phone));
+        if (blocked) return { error: blocked };
         return { error: null, codeSent: true };
       }
       if (!(await validateOtp(phone, code))) {
