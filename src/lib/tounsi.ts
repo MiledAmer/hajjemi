@@ -69,7 +69,8 @@ export const home = {
     trustSub: "rzerviw  Hajjem",
     ratingSub: "+2000 avis mta3 clients",
     howTitle: "Rzervi hjjemtek 3ad sahla",
-    howSub: "Thlatha khatawet lel hjjama lijeya mte3ek, win ma tkoun fi Tounes.",
+    howSub:
+      "Thlatha khatawet lel hjjama lijeya mte3ek, win ma tkoun fi Tounes.",
     steps: [
       {
         icon: Search,
@@ -153,7 +154,8 @@ export const dashboard = {
     requestError: "Action impossible pour le moment. Réessayez.",
     requestGone:
       "Cette demande n'est plus en attente (le client l'a peut-être annulée).",
-    requestPast: "Ce rendez-vous est déjà passé : il ne peut plus être accepté.",
+    requestPast:
+      "Ce rendez-vous est déjà passé : il ne peut plus être accepté.",
     sessionError: "Votre session a expiré. Reconnectez-vous.",
   },
   tn: {
@@ -206,28 +208,10 @@ export const dashboard = {
     weeklyLimitReached:
       "Manajmch nconfirmé : el client 3andou déjà 3 rendez-vous confirmés hal jom3a.",
     requestError: "Ma najjamnech nA3mlou el 7aja tawa. 3awed.",
-    requestGone: "Talab hedha ma3adouch fil intidhar (el client yjem ykoun annulah).",
+    requestGone:
+      "Talab hedha ma3adouch fil intidhar (el client yjem ykoun annulah).",
     requestPast: "El rendez-vous fet : ma3adech yetkabel.",
     sessionError: "Session mte3ek tkhalset. Connecti men jdid.",
-  },
-} as const satisfies Record<Lang, unknown>;
-
-export const addServiceDialog = {
-  fr: {
-    add: "Ajouter",
-    title: "Nouveau service",
-    name: "Nom",
-    duration: "Durée",
-    price: "Prix",
-    cancel: "Annuler",
-  },
-  tn: {
-    add: "Zid",
-    title: "Service jdid",
-    name: "Esm",
-    duration: "Mouda",
-    price: "Se3r",
-    cancel: "Batel",
   },
 } as const satisfies Record<Lang, unknown>;
 
@@ -478,8 +462,7 @@ export const clientAppointments = {
     cancelConfirmText: "Hedhi 7aja définitive. Sûr t7eb tannuli ?",
     cancelKeep: "Khalliih",
     cancelConfirm: "Ey, annuli",
-    cancelTooLate:
-      "Ma tnajemech tannuli : nhar el rendez-vous wsal wala fet.",
+    cancelTooLate: "Ma tnajemech tannuli : nhar el rendez-vous wsal wala fet.",
     cancelError: "Annulation ma najja7etch. 3awed.",
   },
 } as const satisfies Record<Lang, unknown>;
@@ -510,26 +493,5 @@ export const clientAccount = {
     navExplore: "Lawej",
     navBookings: "RDV",
     navAccount: "Compte",
-  },
-} as const satisfies Record<Lang, unknown>;
-
-export const editServiceDialog = {
-  fr: {
-    editAria: "Modifier",
-    title: "Modifier le service",
-    name: "Nom",
-    duration: "Durée",
-    price: "Prix",
-    cancel: "Annuler",
-    save: "Enregistrer",
-  },
-  tn: {
-    editAria: "Badel",
-    title: "Badel Service",
-    name: "Esm",
-    duration: "Mouda",
-    price: "Se3r",
-    cancel: "Batel",
-    save: "7afedh",
   },
 } as const satisfies Record<Lang, unknown>;

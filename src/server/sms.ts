@@ -13,7 +13,10 @@ const MAX_ATTEMPTS = 5;
 /** Normalize a Tunisian number to E.164 (+216XXXXXXXX). Accepts "12345678",
  * "216 12 345 678", "+21612345678". Throws on anything else. */
 export function toTunisianE164(input: string): string {
-  const digits = input.replace(/[\s.-]/g, "").replace(/^\+/, "").replace(/^00/, "");
+  const digits = input
+    .replace(/[\s.-]/g, "")
+    .replace(/^\+/, "")
+    .replace(/^00/, "");
   const local = digits.startsWith("216") ? digits.slice(3) : digits;
   if (!/^\d{8}$/.test(local)) {
     throw new Error(`Numéro de téléphone tunisien invalide: ${input}`);
@@ -25,7 +28,7 @@ const hashCode = (code: string) =>
   createHash("sha256").update(code).digest("hex");
 
 async function sendSms(to: string, message: string): Promise<void> {
-  if (!env.TEXTBEE_API_KEY || !env.TEXTBEE_DEVICE_ID) {
+  if (!env.TEXTBEE_API_URL || !env.TEXTBEE_API_KEY || !env.TEXTBEE_DEVICE_ID) {
     throw new Error("textbee is not configured");
   }
   const res = await fetch(`${env.TEXTBEE_API_URL}/gateway/send-sms`, {
@@ -41,7 +44,9 @@ async function sendSms(to: string, message: string): Promise<void> {
     }),
   });
   if (!res.ok) {
-    throw new Error(`textbee send-sms failed: ${res.status} ${await res.text()}`);
+    throw new Error(
+      `textbee send-sms failed: ${res.status} ${await res.text()}`,
+    );
   }
 }
 

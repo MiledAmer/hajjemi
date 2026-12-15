@@ -14,8 +14,6 @@ export const PAID_PLANS = {
   SALON: { amountMillimes: 55_000, label: "Salon" },
 } as const;
 
-export type PaidPlan = keyof typeof PAID_PLANS;
-
 export async function createFlouciPayment(opts: {
   amountMillimes: number;
   successLink: string;

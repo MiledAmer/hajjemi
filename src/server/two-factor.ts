@@ -1,7 +1,7 @@
 // Proof that this browser passed the SMS check for a given Clerk user: a signed
 // httpOnly cookie. session.ts treats a session without it as signed out.
 // ponytail: bound to the user, not the Clerk session, so sign-up can set it
-// before the session exists; the login page clears it on every password login.
+// before the session exists; the login page sets it on every SMS login.
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { env } from "@/env";

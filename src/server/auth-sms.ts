@@ -1,6 +1,6 @@
 "use server";
 
-// SMS steps of the login page: second factor and forgotten password.
+// SMS steps of the login page: phone + code login, and re-check of a half-open session.
 import { auth, clerkClient } from "@clerk/nextjs/server";
 import { z } from "zod";
 import { db } from "@/server/db";
@@ -41,7 +41,7 @@ export async function getLoginState() {
   };
 }
 
-/** Second factor, step 1: after the password, text a code to the account. */
+/** Signed-in session without the SMS cookie (expired): text a code to the account. */
 export async function sendLoginCode() {
   const user = await signedInUser();
   if (!user?.phone) {
@@ -58,7 +58,7 @@ export async function sendLoginCode() {
   return { error: null, phoneEnd: user.phone.slice(-2) };
 }
 
-/** Second factor, step 2. */
+/** Same case, step 2. */
 export async function verifyLoginCode(input: string) {
   const code = codeSchema.safeParse(input);
   if (!code.success) return { error: BAD_CODE };
@@ -69,8 +69,8 @@ export async function verifyLoginCode(input: string) {
   return { error: null };
 }
 
-/** Forgotten password, step 1. Same answer whether or not the number exists. */
-export async function requestPasswordReset(input: string) {
+/** Phone login, step 1. Same answer whether or not the number exists. */
+export async function requestLoginCode(input: string) {
   const phone = phoneSchema.safeParse(input);
   if (!phone.success) return { error: "Le numéro doit contenir 8 chiffres." };
   try {
@@ -80,48 +80,32 @@ export async function requestPasswordReset(input: string) {
       return { error: TOO_MANY };
     }
   } catch (e) {
-    console.error("requestPasswordReset error:", e);
+    console.error("requestLoginCode error:", e);
     return { error: SMS_FAILED };
   }
   return { error: null };
 }
 
-/** Forgotten password, step 2. Returns the email so the page can sign in. */
-export async function resetPassword(input: {
-  phone: string;
-  code: string;
-  password: string;
-}) {
+/** Phone login, step 2. Returns a one-shot Clerk ticket the page signs in with. */
+export async function verifyPhoneLogin(input: { phone: string; code: string }) {
   const parsed = z
-    .object({
-      phone: phoneSchema,
-      code: codeSchema,
-      password: z
-        .string()
-        .min(8, "Le mot de passe doit contenir au moins 8 caractères."),
-    })
+    .object({ phone: phoneSchema, code: codeSchema })
     .safeParse(input);
-  if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Formulaire invalide." };
-  }
-  const { phone, code, password } = parsed.data;
+  if (!parsed.success) return { error: BAD_CODE };
+  const { phone, code } = parsed.data;
   if (!(await validateOtp(phone, code))) return { error: BAD_CODE };
   const user = await db.user.findUnique({ where: { phone } });
-  if (!user?.clerkId || !user.email) return { error: BAD_CODE };
+  if (!user?.clerkId) return { error: BAD_CODE };
   try {
     const client = await clerkClient();
-    await client.users.updateUser(user.clerkId, {
-      password,
-      signOutOfOtherSessions: true,
+    const { token } = await client.signInTokens.createSignInToken({
+      userId: user.clerkId,
+      expiresInSeconds: 60,
     });
+    await markPhoneVerified(user.clerkId);
+    return { error: null, ticket: token };
   } catch (e) {
-    console.error("resetPassword error:", e);
-    // The code is used up, so the page must ask for a new one.
-    return {
-      error: "Mot de passe refusé, choisissez-en un autre.",
-      codeUsed: true,
-    };
+    console.error("verifyPhoneLogin error:", e);
+    return { error: SMS_FAILED };
   }
-  await markPhoneVerified(user.clerkId);
-  return { error: null, email: user.email };
 }

@@ -5,11 +5,12 @@ import "dotenv/config";
 import { createClerkClient } from "@clerk/backend";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../generated/prisma/index.js";
+import { env } from "../src/env.js";
 
 const db = new PrismaClient({
-  adapter: new PrismaPg(process.env.DIRECT_URL ?? process.env.DATABASE_URL),
+  adapter: new PrismaPg(env.DIRECT_URL),
 });
-const clerk = createClerkClient({ secretKey: process.env.CLERK_SECRET_KEY });
+const clerk = createClerkClient({ secretKey: env.CLERK_SECRET_KEY });
 
 const barbers = await db.barberProfile.findMany({
   select: { planType: true, user: { select: { clerkId: true } } },
@@ -34,5 +35,7 @@ for (const b of barbers) {
   }
 }
 
-console.log(`Backfilled ${ok}, skipped ${skipped} (no clerkId), failed ${failed}.`);
+console.log(
+  `Backfilled ${ok}, skipped ${skipped} (no clerkId), failed ${failed}.`,
+);
 await db.$disconnect();
