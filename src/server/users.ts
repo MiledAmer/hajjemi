@@ -97,7 +97,6 @@ export async function signupUser(input: z.infer<typeof signupSchema>) {
     const [firstName, ...rest] = data.name.split(/\s+/);
     const clerkUser = await client.users.createUser({
       emailAddress: data.email ? [data.email] : undefined,
-      skipPasswordRequirement: true,
       firstName,
       lastName: rest.join(" ") || undefined,
       // Barbers start on BASIC; mirrored here so plan is readable from the
@@ -120,7 +119,8 @@ export async function signupUser(input: z.infer<typeof signupSchema>) {
       };
     }
     return {
-      error: clerkMessage?.message ?? "Échec de la création du compte.",
+      // Clerk's own text is English and cryptic ("is not allowed"); it is logged above.
+      error: "Échec de la création du compte. Réessayez plus tard.",
       codeUsed: true,
     };
   }
