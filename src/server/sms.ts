@@ -28,7 +28,7 @@ async function sendSms(to: string, message: string): Promise<void> {
   if (!env.TEXTBEE_API_KEY || !env.TEXTBEE_DEVICE_ID) {
     throw new Error("textbee is not configured");
   }
-  const res = await fetch("https://api.textbee.dev/api/v1/gateway/send-sms", {
+  const res = await fetch(`${env.TEXTBEE_API_URL}/gateway/send-sms`, {
     method: "POST",
     headers: {
       "x-api-key": env.TEXTBEE_API_KEY,
