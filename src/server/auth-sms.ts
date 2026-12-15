@@ -3,6 +3,7 @@
 // SMS steps of the login page: phone + code login, and re-check of a half-open session.
 import { auth, clerkClient } from "@clerk/nextjs/server";
 import { z } from "zod";
+import { emailSchema } from "@/lib/email";
 import { db } from "@/server/db";
 import { sendOtp, smsAllowed, validateOtp } from "@/server/sms";
 import {
@@ -93,19 +94,41 @@ export async function confirmEmailLogin() {
   return { error: null };
 }
 
-/** Phone login, step 1. Same answer whether or not the number exists. */
+/**
+ * Phone login, step 1. Texts a code only to a number that has an account, so
+ * no textbee SMS is spent on typos. The per-IP limit runs first so the "no
+ * account" answer can't be used to scan numbers quickly.
+ */
 export async function requestLoginCode(input: string) {
   const phone = phoneSchema.safeParse(input);
   if (!phone.success) return { error: "Le numéro doit contenir 8 chiffres." };
   try {
     if (!(await smsAllowed())) return { error: TOO_MANY };
     const user = await db.user.findUnique({ where: { phone: phone.data } });
-    if (user?.clerkId && !(await sendOtp(phone.data))) {
-      return { error: TOO_MANY };
-    }
+    if (!user?.clerkId) return { error: "Aucun compte n'est lié à ce numéro." };
+    if (!(await sendOtp(phone.data))) return { error: TOO_MANY };
   } catch (e) {
     console.error("requestLoginCode error:", e);
     return { error: SMS_FAILED };
+  }
+  return { error: null };
+}
+
+/** Email fallback, step 1: the page asks Clerk for a code only if this is a
+ * barber's address. Same per-IP limit as SMS codes. */
+export async function checkBarberEmail(input: string) {
+  const email = emailSchema.safeParse(input);
+  if (!email.success) return { error: "Adresse e-mail invalide." };
+  if (!(await smsAllowed())) return { error: TOO_MANY };
+  const barber = await db.user.findFirst({
+    where: {
+      email: { equals: email.data, mode: "insensitive" },
+      role: "BARBER",
+      clerkId: { not: null },
+    },
+  });
+  if (!barber) {
+    return { error: "Aucun compte barbier n'est lié à cette adresse." };
   }
   return { error: null };
 }

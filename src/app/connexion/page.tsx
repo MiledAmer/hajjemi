@@ -13,6 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
+  checkBarberEmail,
   confirmEmailLogin,
   getLoginState,
   requestLoginCode,
@@ -155,17 +156,21 @@ export default function ConnexionPage() {
     setNotice(null);
     run(async () => {
       if (method === "email") {
+        const check = await checkBarberEmail(email);
+        if (check.error) {
+          setError(check.error);
+          return;
+        }
         await signIn.reset();
         const { error } = await signIn.emailCode.sendCode({
           emailAddress: email.trim(),
         });
-        // An unknown address gets the same answer, as for phone numbers.
-        if (error && error.code !== "form_identifier_not_found") {
+        if (error) {
           setError(LOGIN_FAILED);
           return;
         }
         setCodeSent(true);
-        setNotice("Si cette adresse a un compte, un code vient d'être envoyé.");
+        setNotice("Code envoyé à votre adresse e-mail.");
         return;
       }
       const result = await requestLoginCode(phone);
@@ -174,7 +179,7 @@ export default function ConnexionPage() {
         return;
       }
       setCodeSent(true);
-      setNotice("Si ce numéro a un compte, un code vient d'être envoyé.");
+      setNotice("Code envoyé par SMS.");
     });
   }
 
