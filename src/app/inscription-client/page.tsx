@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { useSignIn } from "@clerk/nextjs";
-import { Eye, EyeOff, Lock, Mail, Phone, User } from "lucide-react";
+import { Phone, User } from "lucide-react";
 
 import { Logo } from "@/components/logo";
 import { OtpField } from "@/components/otp-field";
@@ -13,7 +13,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { signupUser } from "@/server/users";
-import { isValidEmail } from "@/lib/email";
 import { personNameError } from "@/lib/name";
 
 // Client-side mirror of the server zod schema — validated per field on blur.
@@ -21,11 +20,6 @@ const validators: Record<string, (v: string) => string | null> = {
   fullname: personNameError,
   phone: (v) =>
     /^\d{8}$/.test(v.trim()) ? null : "Le numéro doit contenir 8 chiffres.",
-  email: (v) => (isValidEmail(v) ? null : "Adresse e-mail invalide."),
-  password: (v) =>
-    v.length >= 8
-      ? null
-      : "Le mot de passe doit contenir au moins 8 caractères.",
 };
 
 export default function InscriptionClientPage() {
@@ -33,11 +27,10 @@ export default function InscriptionClientPage() {
   const { signIn } = useSignIn();
   const [submitting, startSubmit] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [showPassword, setShowPassword] = useState(false);
   const [codeSent, setCodeSent] = useState(false);
-  const [fieldErrors, setFieldErrors] = useState<
-    Record<string, string | null>
-  >({});
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string | null>>(
+    {},
+  );
 
   function validateField(name: string, value: string) {
     setFieldErrors((cur) => ({ ...cur, [name]: validators[name]!(value) }));
@@ -49,7 +42,10 @@ export default function InscriptionClientPage() {
     const form = new FormData(e.target as HTMLFormElement);
     const field = (name: string) => (form.get(name) as string) ?? "";
     const errors = Object.fromEntries(
-      Object.entries(validators).map(([name, check]) => [name, check(field(name))]),
+      Object.entries(validators).map(([name, check]) => [
+        name,
+        check(field(name)),
+      ]),
     );
     setFieldErrors(errors);
     if (Object.values(errors).some(Boolean)) return;
@@ -66,8 +62,6 @@ export default function InscriptionClientPage() {
           role: "client",
           name: field("fullname"),
           phone: field("phone"),
-          email: field("email"),
-          password: field("password"),
         });
         if (result.error) {
           if (result.codeUsed) setCodeSent(false);
@@ -78,12 +72,10 @@ export default function InscriptionClientPage() {
           setCodeSent(true);
           return;
         }
-        // Then a normal sign-in to open the session.
+        if (!result.ticket) return;
+        // Then sign in with the one-shot ticket to open the session.
         await signIn.reset();
-        const { error } = await signIn.password({
-          emailAddress: field("email"),
-          password: field("password"),
-        });
+        const { error } = await signIn.ticket({ ticket: result.ticket });
         if (error || signIn.status !== "complete") {
           setError("Compte créé — connectez-vous depuis la page de connexion.");
           return;
@@ -153,7 +145,10 @@ export default function InscriptionClientPage() {
                   />
                 </div>
                 {fieldErrors.fullname && (
-                  <p className="font-label-sm text-sm text-red-400" role="alert">
+                  <p
+                    className="font-label-sm text-sm text-red-400"
+                    role="alert"
+                  >
                     {fieldErrors.fullname}
                   </p>
                 )}
@@ -176,72 +171,11 @@ export default function InscriptionClientPage() {
                   />
                 </div>
                 {fieldErrors.phone && (
-                  <p className="font-label-sm text-sm text-red-400" role="alert">
-                    {fieldErrors.phone}
-                  </p>
-                )}
-              </div>
-
-              {/* Email */}
-              <div className="space-y-stack-sm">
-                <Label htmlFor="email">Adresse e-mail</Label>
-                <div className="gold-glow relative">
-                  <Mail className="text-outline pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
-                  <Input
-                    id="email"
-                    name="email"
-                    placeholder="vous@exemple.com"
-                    required
-                    type="email"
-                    autoComplete="email"
-                    aria-invalid={!!fieldErrors.email}
-                    onBlur={(e) => validateField("email", e.target.value)}
-                    className="h-auto rounded-lg py-3 pl-10"
-                  />
-                </div>
-                {fieldErrors.email && (
-                  <p className="font-label-sm text-sm text-red-400" role="alert">
-                    {fieldErrors.email}
-                  </p>
-                )}
-              </div>
-
-              {/* Password */}
-              <div className="space-y-stack-sm">
-                <Label htmlFor="password">Mot de passe</Label>
-                <div className="gold-glow relative">
-                  <Lock className="text-outline pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
-                  <Input
-                    id="password"
-                    name="password"
-                    placeholder="••••••••"
-                    required
-                    type={showPassword ? "text" : "password"}
-                    autoComplete="new-password"
-                    aria-invalid={!!fieldErrors.password}
-                    onBlur={(e) => validateField("password", e.target.value)}
-                    className="h-auto rounded-lg py-3 pr-10 pl-10"
-                  />
-                  <button
-                    className="text-outline hover:text-primary absolute top-1/2 right-3 -translate-y-1/2 transition-colors"
-                    type="button"
-                    aria-label={
-                      showPassword
-                        ? "Masquer le mot de passe"
-                        : "Afficher le mot de passe"
-                    }
-                    onClick={() => setShowPassword((v) => !v)}
+                  <p
+                    className="font-label-sm text-sm text-red-400"
+                    role="alert"
                   >
-                    {showPassword ? (
-                      <EyeOff className="size-4" />
-                    ) : (
-                      <Eye className="size-4" />
-                    )}
-                  </button>
-                </div>
-                {fieldErrors.password && (
-                  <p className="font-label-sm text-sm text-red-400" role="alert">
-                    {fieldErrors.password}
+                    {fieldErrors.phone}
                   </p>
                 )}
               </div>

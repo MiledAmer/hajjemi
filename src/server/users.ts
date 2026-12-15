@@ -1,12 +1,13 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { clerkClient } from "@clerk/nextjs/server";
 import { z } from "zod";
 import { db } from "@/server/db";
 import { emailSchema } from "@/lib/email";
 import { personNameSchema, salonNameSchema } from "@/lib/name";
 import { getSessionUser } from "@/server/session";
-import { sendOtp, smsAllowed, validateOtp } from "@/server/sms";
+import { codeRequestLimit, sendOtp, validateOtp } from "@/server/sms";
 import { markPhoneVerified } from "@/server/two-factor";
 import { DayOfWeek, Governorate, Role } from "../../generated/prisma";
 
@@ -17,10 +18,8 @@ const signupSchema = z.object({
     .string()
     .trim()
     .regex(/^\d{8}$/, "Le numéro doit contenir 8 chiffres."),
-  email: emailSchema,
-  password: z
-    .string()
-    .min(8, "Le mot de passe doit contenir au moins 8 caractères."),
+  // Barbers only; clients sign up with a phone number alone.
+  email: emailSchema.optional(),
   // SMS code: absent on the first submit, which sends it.
   code: z
     .string()
@@ -39,7 +38,7 @@ const signupSchema = z.object({
  * user via the backend API (no captcha / no client session involved), then
  * the linked row(s) in our DB. If the DB write fails the Clerk user is
  * deleted so the two stores never diverge. The page signs the user in
- * afterwards with the normal sign-in flow.
+ * afterwards with a one-shot sign-in ticket.
  */
 export async function signupUser(input: z.infer<typeof signupSchema>) {
   const parsed = signupSchema.safeParse(input);
@@ -65,17 +64,14 @@ export async function signupUser(input: z.infer<typeof signupSchema>) {
   if (!data.code) {
     try {
       // Check the email before spending an SMS on a sign-up that would fail.
-      const existing = await client.users.getUserList({
-        emailAddress: [data.email],
-      });
-      if (existing.data.length > 0) {
+      const existing = data.email
+        ? await client.users.getUserList({ emailAddress: [data.email] })
+        : null;
+      if (existing && existing.data.length > 0) {
         return { error: "Cette adresse e-mail est déjà utilisée." };
       }
-      if (!(await smsAllowed())) {
-        return { error: "Trop de codes demandés. Réessayez plus tard." };
-      }
-      // false = a code was sent under a minute ago and is still usable.
-      await sendOtp(data.phone);
+      const blocked = (await codeRequestLimit()) ?? (await sendOtp(data.phone));
+      if (blocked) return { error: blocked };
     } catch (e) {
       console.error("signupUser sms error:", e);
       return { error: "Impossible d'envoyer le SMS. Réessayez." };
@@ -97,8 +93,10 @@ export async function signupUser(input: z.infer<typeof signupSchema>) {
   try {
     const [firstName, ...rest] = data.name.split(/\s+/);
     const clerkUser = await client.users.createUser({
-      emailAddress: [data.email],
-      password: data.password,
+      emailAddress: data.email ? [data.email] : undefined,
+      // Clerk only accepts a sign-in ticket for a user with an identifier, and
+      // clients have no email: give everyone a random, never-shown username.
+      username: `u_${randomUUID().replaceAll("-", "")}`,
       firstName,
       lastName: rest.join(" ") || undefined,
       // Barbers start on BASIC; mirrored here so plan is readable from the
@@ -115,16 +113,14 @@ export async function signupUser(input: z.infer<typeof signupSchema>) {
       e as { errors?: { message?: string; code?: string }[] }
     ).errors?.[0];
     if (clerkMessage?.code === "form_identifier_exists") {
-      return { error: "Cette adresse e-mail est déjà utilisée.", codeUsed: true };
-    }
-    if (clerkMessage?.code === "form_password_pwned") {
       return {
-        error: "Ce mot de passe est trop courant, choisissez-en un autre.",
+        error: "Cette adresse e-mail est déjà utilisée.",
         codeUsed: true,
       };
     }
     return {
-      error: clerkMessage?.message ?? "Échec de la création du compte.",
+      // Clerk's own text is English and cryptic ("is not allowed"); it is logged above.
+      error: "Échec de la création du compte. Réessayez plus tard.",
       codeUsed: true,
     };
   }
@@ -177,7 +173,18 @@ export async function signupUser(input: z.infer<typeof signupSchema>) {
   }
   // The phone was just verified: no second SMS for this first session.
   await markPhoneVerified(clerkUserId);
-  return { error: null };
+  try {
+    const { token } = await client.signInTokens.createSignInToken({
+      userId: clerkUserId,
+      expiresInSeconds: 60,
+    });
+    return { error: null, ticket: token };
+  } catch (e) {
+    console.error("signupUser ticket error:", e);
+    return {
+      error: "Compte créé — connectez-vous depuis la page de connexion.",
+    };
+  }
 }
 
 const contactSchema = z.object({
@@ -186,10 +193,17 @@ const contactSchema = z.object({
     .trim()
     .regex(/^\d{8}$/, "Le numéro doit contenir 8 chiffres."),
   email: emailSchema,
+  // SMS code sent to a new phone number: absent on the first submit.
+  code: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, "Le code contient 6 chiffres.")
+    .optional(),
 });
 
 /**
- * Updates the signed-in user's phone + email. The email is the Clerk login
+ * Updates the signed-in user's phone + email. A new phone must be proven with an
+ * SMS code (it is the login channel). The email is the Clerk login
  * identifier, so a change is mirrored to Clerk (new address added as verified
  * primary, old ones removed) to keep auth working.
  */
@@ -200,7 +214,7 @@ export async function updateBarberContact(
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Formulaire invalide." };
   }
-  const { phone, email } = parsed.data;
+  const { phone, email, code } = parsed.data;
   const user = await getSessionUser();
   if (!user?.clerkId) return { error: "Non connecté." };
 
@@ -208,6 +222,22 @@ export async function updateBarberContact(
     where: { phone, id: { not: user.id } },
   });
   if (phoneTaken) return { error: "Ce numéro de téléphone est déjà utilisé." };
+
+  if (phone !== user.phone) {
+    try {
+      if (!code) {
+        const blocked = (await codeRequestLimit()) ?? (await sendOtp(phone));
+        if (blocked) return { error: blocked };
+        return { error: null, codeSent: true };
+      }
+      if (!(await validateOtp(phone, code))) {
+        return { error: "Code incorrect ou expiré." };
+      }
+    } catch (e) {
+      console.error("updateBarberContact sms error:", e);
+      return { error: "Impossible de vérifier le numéro. Réessayez." };
+    }
+  }
 
   if (email !== user.email) {
     const client = await clerkClient();

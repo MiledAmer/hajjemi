@@ -1,10 +1,11 @@
 "use server";
 
-// SMS steps of the login page: second factor and forgotten password.
+// SMS steps of the login page: phone + code login, and re-check of a half-open session.
 import { auth, clerkClient } from "@clerk/nextjs/server";
 import { z } from "zod";
+import { emailSchema } from "@/lib/email";
 import { db } from "@/server/db";
-import { sendOtp, smsAllowed, validateOtp } from "@/server/sms";
+import { codeRequestLimit, sendOtp, validateOtp } from "@/server/sms";
 import {
   clearPhoneVerified,
   isPhoneVerified,
@@ -21,7 +22,6 @@ const codeSchema = z
   .regex(/^\d{6}$/, "Le code contient 6 chiffres.");
 
 const SMS_FAILED = "Impossible d'envoyer le SMS. Réessayez.";
-const TOO_MANY = "Trop de codes demandés. Réessayez plus tard.";
 const BAD_CODE = "Code incorrect ou expiré.";
 
 async function signedInUser() {
@@ -41,7 +41,7 @@ export async function getLoginState() {
   };
 }
 
-/** Second factor, step 1: after the password, text a code to the account. */
+/** Signed-in session without the SMS cookie (expired): text a code to the account. */
 export async function sendLoginCode() {
   const user = await signedInUser();
   if (!user?.phone) {
@@ -49,8 +49,8 @@ export async function sendLoginCode() {
   }
   await clearPhoneVerified();
   try {
-    if (!(await smsAllowed())) return { error: TOO_MANY };
-    await sendOtp(user.phone);
+    const blocked = (await codeRequestLimit()) ?? (await sendOtp(user.phone));
+    if (blocked) return { error: blocked };
   } catch (e) {
     console.error("sendLoginCode error:", e);
     return { error: SMS_FAILED };
@@ -58,7 +58,7 @@ export async function sendLoginCode() {
   return { error: null, phoneEnd: user.phone.slice(-2) };
 }
 
-/** Second factor, step 2. */
+/** Same case, step 2. */
 export async function verifyLoginCode(input: string) {
   const code = codeSchema.safeParse(input);
   if (!code.success) return { error: BAD_CODE };
@@ -69,57 +69,92 @@ export async function verifyLoginCode(input: string) {
   return { error: null };
 }
 
-/** Forgotten password, step 1. Same answer whether or not the number exists. */
-export async function requestPasswordReset(input: string) {
+/**
+ * Barber fallback when the phone is lost: Clerk has just signed them in with a
+ * code sent to their email. Accepted only for a barber whose Clerk account has
+ * no password and whose first factor is minutes old, so that factor can only
+ * be our SMS ticket or Clerk's email code, never an old password.
+ */
+export async function confirmEmailLogin() {
+  const { userId, factorVerificationAge } = await auth();
+  if (!userId) return { error: "Non connecté." };
+  const user = await db.user.findUnique({ where: { clerkId: userId } });
+  if (user?.role !== "BARBER") {
+    return { error: "La connexion par e-mail est réservée aux barbiers." };
+  }
+  const age = factorVerificationAge?.[0] ?? -1;
+  const clerkUser = await (await clerkClient()).users.getUser(userId);
+  if (age < 0 || age > 5 || clerkUser.passwordEnabled) {
+    return {
+      error: "Connexion par e-mail impossible pour ce compte. Contactez-nous.",
+    };
+  }
+  await markPhoneVerified(userId);
+  return { error: null };
+}
+
+/**
+ * Phone login, step 1. Texts a code only to a number that has an account, so
+ * no textbee SMS is spent on typos. The per-IP limit runs first so the "no
+ * account" answer can't be used to scan numbers quickly.
+ */
+export async function requestLoginCode(input: string) {
   const phone = phoneSchema.safeParse(input);
   if (!phone.success) return { error: "Le numéro doit contenir 8 chiffres." };
   try {
-    if (!(await smsAllowed())) return { error: TOO_MANY };
+    const limited = await codeRequestLimit();
+    if (limited) return { error: limited };
     const user = await db.user.findUnique({ where: { phone: phone.data } });
-    if (user?.clerkId) await sendOtp(phone.data);
+    if (!user?.clerkId) return { error: "Aucun compte n'est lié à ce numéro." };
+    const blocked = await sendOtp(phone.data);
+    if (blocked) return { error: blocked };
   } catch (e) {
-    console.error("requestPasswordReset error:", e);
+    console.error("requestLoginCode error:", e);
     return { error: SMS_FAILED };
   }
   return { error: null };
 }
 
-/** Forgotten password, step 2. Returns the email so the page can sign in. */
-export async function resetPassword(input: {
-  phone: string;
-  code: string;
-  password: string;
-}) {
-  const parsed = z
-    .object({
-      phone: phoneSchema,
-      code: codeSchema,
-      password: z
-        .string()
-        .min(8, "Le mot de passe doit contenir au moins 8 caractères."),
-    })
-    .safeParse(input);
-  if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Formulaire invalide." };
+/** Email fallback, step 1: the page asks Clerk for a code only if this is a
+ * barber's address. Same per-IP limit as SMS codes. */
+export async function checkBarberEmail(input: string) {
+  const email = emailSchema.safeParse(input);
+  if (!email.success) return { error: "Adresse e-mail invalide." };
+  const limited = await codeRequestLimit();
+  if (limited) return { error: limited };
+  const barber = await db.user.findFirst({
+    where: {
+      email: { equals: email.data, mode: "insensitive" },
+      role: "BARBER",
+      clerkId: { not: null },
+    },
+  });
+  if (!barber) {
+    return { error: "Aucun compte barbier n'est lié à cette adresse." };
   }
-  const { phone, code, password } = parsed.data;
+  return { error: null };
+}
+
+/** Phone login, step 2. Returns a one-shot Clerk ticket the page signs in with. */
+export async function verifyPhoneLogin(input: { phone: string; code: string }) {
+  const parsed = z
+    .object({ phone: phoneSchema, code: codeSchema })
+    .safeParse(input);
+  if (!parsed.success) return { error: BAD_CODE };
+  const { phone, code } = parsed.data;
   if (!(await validateOtp(phone, code))) return { error: BAD_CODE };
   const user = await db.user.findUnique({ where: { phone } });
-  if (!user?.clerkId || !user.email) return { error: BAD_CODE };
+  if (!user?.clerkId) return { error: BAD_CODE };
   try {
     const client = await clerkClient();
-    await client.users.updateUser(user.clerkId, {
-      password,
-      signOutOfOtherSessions: true,
+    const { token } = await client.signInTokens.createSignInToken({
+      userId: user.clerkId,
+      expiresInSeconds: 60,
     });
+    await markPhoneVerified(user.clerkId);
+    return { error: null, ticket: token };
   } catch (e) {
-    console.error("resetPassword error:", e);
-    // The code is used up, so the page must ask for a new one.
-    return {
-      error: "Mot de passe refusé, choisissez-en un autre.",
-      codeUsed: true,
-    };
+    console.error("verifyPhoneLogin error:", e);
+    return { error: SMS_FAILED };
   }
-  await markPhoneVerified(user.clerkId);
-  return { error: null, email: user.email };
 }

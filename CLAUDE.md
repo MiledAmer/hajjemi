@@ -103,8 +103,11 @@ Don't introduce a different provider (e.g. Twilio, S3) for these without checkin
 
 - **SMS OTP** (phone verification for signup/login): textbee (`src/server/sms.ts`, sends from our own
   Android phone). Both sign-up pages verify the phone
-  through `signupUser`. Login is email + password then an SMS code, and password reset is by SMS
-  (`src/server/auth-sms.ts`). The second factor is a signed cookie (`server/two-factor.ts`) enforced in
+  through `signupUser`. There are no passwords: login is phone number + SMS code, and the server hands
+  the page a one-shot Clerk sign-in ticket (`src/server/auth-sms.ts`). Clients sign up without email.
+  Barbers who lost their phone can sign in with a Clerk email code instead; `confirmEmailLogin` then
+  sets the SMS cookie, only for a barber with no Clerk password and a first factor under 5 minutes old
+  (needs "Sign-in with email → Email verification code" on and password sign-in off in Clerk). The second factor is a signed cookie (`server/two-factor.ts`) enforced in
   `server/session.ts`: always identify the caller through it, never through Clerk `auth()` alone.
 - **Image storage** (barber avatar only — no shop gallery): Cloudflare R2, S3-compatible, via
   `@aws-sdk/client-s3`. Client + upload/delete helpers live in `src/server/r2.ts` (needs `R2_ACCOUNT_ID`,

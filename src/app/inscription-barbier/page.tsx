@@ -4,17 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { useSignIn } from "@clerk/nextjs";
-import {
-  Eye,
-  EyeOff,
-  Lock,
-  Mail,
-  MapPin,
-  Phone,
-  RefreshCw,
-  Store,
-  User,
-} from "lucide-react";
+import { Mail, MapPin, Phone, RefreshCw, Store, User } from "lucide-react";
 
 import { Logo } from "@/components/logo";
 import { OtpField } from "@/components/otp-field";
@@ -70,10 +60,6 @@ const validators: Record<string, (v: string) => string | null> = {
   phone: (v) =>
     /^\d{8}$/.test(v.trim()) ? null : "Le numéro doit contenir 8 chiffres.",
   email: (v) => (isValidEmail(v) ? null : "Adresse e-mail invalide."),
-  password: (v) =>
-    v.length >= 8
-      ? null
-      : "Le mot de passe doit contenir au moins 8 caractères.",
 };
 
 export default function InscriptionBarbierPage() {
@@ -81,12 +67,11 @@ export default function InscriptionBarbierPage() {
   const { signIn } = useSignIn();
   const [submitting, startSubmit] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [showPassword, setShowPassword] = useState(false);
   const [codeSent, setCodeSent] = useState(false);
   const [cityChosen, setCityChosen] = useState(false);
-  const [fieldErrors, setFieldErrors] = useState<
-    Record<string, string | null>
-  >({});
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string | null>>(
+    {},
+  );
 
   function validateField(name: string, value: string) {
     setFieldErrors((cur) => ({ ...cur, [name]: validators[name]!(value) }));
@@ -118,7 +103,6 @@ export default function InscriptionBarbierPage() {
           name: field("manager_name"),
           phone: field("phone"),
           email: field("email"),
-          password: field("password"),
           businessName: field("salon_name"),
           governorate: field("city") as Governorate,
           address: field("address").trim() || undefined,
@@ -132,12 +116,10 @@ export default function InscriptionBarbierPage() {
           setCodeSent(true);
           return;
         }
-        // Then a normal sign-in to open the session.
+        if (!result.ticket) return;
+        // Then sign in with the one-shot ticket to open the session.
         await signIn.reset();
-        const { error } = await signIn.password({
-          emailAddress: field("email"),
-          password: field("password"),
-        });
+        const { error } = await signIn.ticket({ ticket: result.ticket });
         if (error || signIn.status !== "complete") {
           setError("Compte créé — connectez-vous depuis la page de connexion.");
           return;
@@ -312,45 +294,6 @@ export default function InscriptionBarbierPage() {
               {fieldErrors.email && (
                 <p className="font-label-sm text-sm text-red-400" role="alert">
                   {fieldErrors.email}
-                </p>
-              )}
-            </div>
-
-            {/* Security Group */}
-            <div className="space-y-stack-md">
-              <Label className="mb-1 block">Sécurité</Label>
-              <div className="gold-glow relative">
-                <Lock className="text-on-surface-variant pointer-events-none absolute top-1/2 left-3 size-[20px] -translate-y-1/2" />
-                <Input
-                  name="password"
-                  placeholder="Mot de passe"
-                  required
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="new-password"
-                  aria-invalid={!!fieldErrors.password}
-                  onBlur={(e) => validateField("password", e.target.value)}
-                  className="h-auto rounded-lg py-3 pr-10 pl-11"
-                />
-                <button
-                  className="text-on-surface-variant hover:text-primary absolute top-1/2 right-3 -translate-y-1/2 transition-colors"
-                  type="button"
-                  aria-label={
-                    showPassword
-                      ? "Masquer le mot de passe"
-                      : "Afficher le mot de passe"
-                  }
-                  onClick={() => setShowPassword((v) => !v)}
-                >
-                  {showPassword ? (
-                    <EyeOff className="size-4" />
-                  ) : (
-                    <Eye className="size-4" />
-                  )}
-                </button>
-              </div>
-              {fieldErrors.password && (
-                <p className="font-label-sm text-sm text-red-400" role="alert">
-                  {fieldErrors.password}
                 </p>
               )}
             </div>

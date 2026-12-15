@@ -252,6 +252,16 @@ model Subscription {
 // Phone verification
 // ---------------------------------------------------------------------------
 
+/// One row per SMS sent, to stay under the textbee quotas (see src/server/sms.ts).
+model SmsLog {
+  id     String   @id @default(cuid())
+  phone  String
+  sentAt DateTime @default(now())
+
+  @@index([sentAt])
+  @@map("sms_logs")
+}
+
 /// One pending SMS code per phone number (see src/server/sms.ts).
 model Otp {
   phone     String   @id

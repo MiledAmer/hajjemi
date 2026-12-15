@@ -26,9 +26,10 @@ export const env = createEnv({
     FLOUCI_APP_SECRET: z.string().min(1).optional(),
     // textbee SMS gateway (OTP codes) — see src/server/sms.ts.
     // Optional like Flouci: sending fails at runtime without them.
+    TEXTBEE_API_URL: z.string().url().optional(),
     TEXTBEE_API_KEY: z.string().min(1).optional(),
     TEXTBEE_DEVICE_ID: z.string().min(1).optional(),
-    // Clerk auth (email + password sign-in).
+    // Clerk auth (sessions; sign-in is by SMS code, see src/server/auth-sms.ts).
     CLERK_SECRET_KEY: z.string().min(1),
   },
 
@@ -56,6 +57,7 @@ export const env = createEnv({
     R2_PUBLIC_URL: process.env.R2_PUBLIC_URL,
     FLOUCI_APP_TOKEN: process.env.FLOUCI_APP_TOKEN,
     FLOUCI_APP_SECRET: process.env.FLOUCI_APP_SECRET,
+    TEXTBEE_API_URL: process.env.TEXTBEE_API_URL,
     TEXTBEE_API_KEY: process.env.TEXTBEE_API_KEY,
     TEXTBEE_DEVICE_ID: process.env.TEXTBEE_DEVICE_ID,
     CLERK_SECRET_KEY: process.env.CLERK_SECRET_KEY,
