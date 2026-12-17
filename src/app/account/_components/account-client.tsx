@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Calendar, LogOut, Phone, Search, User } from "lucide-react";
+import { ArrowLeft, Calendar, LogOut, Phone, Search, User } from "lucide-react";
 import { useClerk } from "@clerk/nextjs";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -22,7 +22,18 @@ export function AccountClient({ user }: { user: DbUser }) {
     <div className="bg-background text-on-background min-h-screen pb-24">
       <header className="bg-surface sticky top-0 z-40 w-full shadow-sm">
         <div className="px-container-margin mx-auto flex h-16 w-full max-w-7xl items-center justify-between">
-          <LogoWithName size="sm" />
+          <div className="flex items-center gap-4">
+            <Button
+              aria-label={t.backAria}
+              variant="ghost"
+              size="icon"
+              className="text-on-surface-variant hover:text-primary"
+              onClick={() => router.back()}
+            >
+              <ArrowLeft className="size-5" />
+            </Button>
+            <LogoWithName size="sm" />
+          </div>
           <button
             type="button"
             onClick={toggleLang}
