@@ -17,5 +17,5 @@ export default async function BarberQrPage() {
     redirect("/search");
   }
 
-  return <QrClient barberId={profile.id} businessName={profile.businessName} />;
+  return <QrClient slug={profile.slug} businessName={profile.businessName} />;
 }

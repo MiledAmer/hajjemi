@@ -2,18 +2,21 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-import { useSignIn } from "@clerk/nextjs";
+import { useEffect, useState, useTransition } from "react";
 import { Phone, User } from "lucide-react";
 
 import { Logo } from "@/components/logo";
-import { OtpField } from "@/components/otp-field";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { signupUser } from "@/server/users";
 import { personNameError } from "@/lib/name";
+import {
+  readPendingOtp,
+  savePendingOtp,
+  type SignupInput,
+} from "@/lib/auth-flow";
 
 // Client-side mirror of the server zod schema — validated per field on blur.
 const validators: Record<string, (v: string) => string | null> = {
@@ -24,13 +27,17 @@ const validators: Record<string, (v: string) => string | null> = {
 
 export default function InscriptionClientPage() {
   const router = useRouter();
-  const { signIn } = useSignIn();
   const [submitting, startSubmit] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [codeSent, setCodeSent] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string | null>>(
     {},
   );
+  // Back from /verification ("Modifier le numéro"): refill the form.
+  const [saved, setSaved] = useState<SignupInput | null>(null);
+  useEffect(() => {
+    const p = readPendingOtp();
+    if (p?.kind === "signup" && p.input.role === "client") setSaved(p.input);
+  }, []);
 
   function validateField(name: string, value: string) {
     setFieldErrors((cur) => ({ ...cur, [name]: validators[name]!(value) }));
@@ -49,43 +56,22 @@ export default function InscriptionClientPage() {
     );
     setFieldErrors(errors);
     if (Object.values(errors).some(Boolean)) return;
-    const code = codeSent ? field("code").trim() : undefined;
-    if (code === "") {
-      setError("Entrez le code reçu par SMS.");
-      return;
-    }
+    const input: SignupInput = {
+      role: "client",
+      name: field("fullname"),
+      phone: field("phone"),
+    };
     startSubmit(async () => {
       try {
-        // Account creation happens fully server-side (Clerk + DB together).
-        const result = await signupUser({
-          code,
-          role: "client",
-          name: field("fullname"),
-          phone: field("phone"),
-        });
+        // Validates the form and texts the code; the account is created on
+        // /verification, which sends the same input back with the code.
+        const result = await signupUser(input);
         if (result.error) {
-          if (result.codeUsed) setCodeSent(false);
           setError(result.error);
           return;
         }
-        if (result.codeSent) {
-          setCodeSent(true);
-          return;
-        }
-        if (!result.ticket) return;
-        // Then sign in with the one-shot ticket to open the session.
-        await signIn.reset();
-        const { error } = await signIn.ticket({ ticket: result.ticket });
-        if (error || signIn.status !== "complete") {
-          setError("Compte créé — connectez-vous depuis la page de connexion.");
-          return;
-        }
-        const { error: finalizeError } = await signIn.finalize();
-        if (finalizeError) {
-          setError("Compte créé — connectez-vous depuis la page de connexion.");
-          return;
-        }
-        router.push("/search");
+        savePendingOtp({ kind: "signup", input });
+        router.push("/verification");
       } catch (err) {
         console.error("signup failed:", err);
         setError(
@@ -127,7 +113,12 @@ export default function InscriptionClientPage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="px-0">
-            <form className="space-y-gutter" onSubmit={handleSubmit} noValidate>
+            <form
+              key={saved ? "saved" : "new"}
+              className="space-y-gutter"
+              onSubmit={handleSubmit}
+              noValidate
+            >
               {/* Full Name */}
               <div className="space-y-stack-sm">
                 <Label htmlFor="fullname">Nom complet</Label>
@@ -137,6 +128,7 @@ export default function InscriptionClientPage() {
                     id="fullname"
                     name="fullname"
                     placeholder="Ahmed Ben Salem"
+                    defaultValue={saved?.name}
                     required
                     type="text"
                     aria-invalid={!!fieldErrors.fullname}
@@ -163,6 +155,7 @@ export default function InscriptionClientPage() {
                     id="phone"
                     name="phone"
                     placeholder="22123456"
+                    defaultValue={saved?.phone}
                     required
                     type="tel"
                     aria-invalid={!!fieldErrors.phone}
@@ -180,8 +173,6 @@ export default function InscriptionClientPage() {
                 )}
               </div>
 
-              {codeSent && <OtpField onRestart={() => setCodeSent(false)} />}
-
               {error && (
                 <p className="font-body-md text-sm text-red-400" role="alert">
                   {error}
@@ -194,11 +185,7 @@ export default function InscriptionClientPage() {
                 type="submit"
                 disabled={submitting}
               >
-                {submitting
-                  ? "Traitement..."
-                  : codeSent
-                    ? "Créer mon compte"
-                    : "Recevoir le code SMS"}
+                {submitting ? "Traitement..." : "Recevoir le code SMS"}
               </Button>
             </form>
           </CardContent>

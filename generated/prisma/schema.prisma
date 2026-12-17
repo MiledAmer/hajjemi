@@ -133,6 +133,9 @@ model BarberProfile {
   userId        String      @unique
   user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   businessName  String
+  /// Public URL handle (/barber/{slug}), set once at signup and kept on
+  /// rename so printed QR posters keep working.
+  slug          String      @unique
   bio           String?
   governorate   Governorate
   address       String?

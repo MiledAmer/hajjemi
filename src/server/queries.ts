@@ -67,11 +67,19 @@ export function listAvailability(barberId: string) {
 // email, phone or auth id.
 const publicUser = { select: { name: true } } as const;
 
-export function getBarberProfile(id: string) {
-  return db.barberProfile.findUnique({
-    where: { id },
-    include: { user: publicUser },
-  });
+// By slug; falls back to the id so links and QR posters made before slugs
+// existed keep working.
+export async function getBarberProfile(slugOrId: string) {
+  return (
+    (await db.barberProfile.findUnique({
+      where: { slug: slugOrId },
+      include: { user: publicUser },
+    })) ??
+    db.barberProfile.findUnique({
+      where: { id: slugOrId },
+      include: { user: publicUser },
+    })
+  );
 }
 
 // Accent- and case-insensitive so "beja"/"BÉJA" both match "Béja".

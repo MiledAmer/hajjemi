@@ -2,12 +2,10 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-import { useSignIn } from "@clerk/nextjs";
+import { useEffect, useState, useTransition } from "react";
 import { Mail, MapPin, Phone, RefreshCw, Store, User } from "lucide-react";
 
 import { Logo } from "@/components/logo";
-import { OtpField } from "@/components/otp-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,6 +19,11 @@ import {
 import { signupUser } from "@/server/users";
 import { isValidEmail } from "@/lib/email";
 import { personNameError, salonNameError } from "@/lib/name";
+import {
+  readPendingOtp,
+  savePendingOtp,
+  type SignupInput,
+} from "@/lib/auth-flow";
 import type { Governorate } from "../../../generated/prisma";
 
 // value doubles as the Governorate enum value in the DB.
@@ -64,14 +67,18 @@ const validators: Record<string, (v: string) => string | null> = {
 
 export default function InscriptionBarbierPage() {
   const router = useRouter();
-  const { signIn } = useSignIn();
   const [submitting, startSubmit] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [codeSent, setCodeSent] = useState(false);
   const [cityChosen, setCityChosen] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string | null>>(
     {},
   );
+  // Back from /verification ("Modifier le numéro"): refill the form.
+  const [saved, setSaved] = useState<SignupInput | null>(null);
+  useEffect(() => {
+    const p = readPendingOtp();
+    if (p?.kind === "signup" && p.input.role === "barbier") setSaved(p.input);
+  }, []);
 
   function validateField(name: string, value: string) {
     setFieldErrors((cur) => ({ ...cur, [name]: validators[name]!(value) }));
@@ -89,47 +96,26 @@ export default function InscriptionBarbierPage() {
     );
     setFieldErrors(errors);
     if (Object.values(errors).some(Boolean)) return;
-    const code = codeSent ? field("code").trim() : undefined;
-    if (code === "") {
-      setError("Entrez le code reçu par SMS.");
-      return;
-    }
+    const input: SignupInput = {
+      role: "barbier",
+      name: field("manager_name"),
+      phone: field("phone"),
+      email: field("email"),
+      businessName: field("salon_name"),
+      governorate: field("city") as Governorate,
+      address: field("address").trim() || undefined,
+    };
     startSubmit(async () => {
       try {
-        // Account creation happens fully server-side (Clerk + DB together).
-        const result = await signupUser({
-          code,
-          role: "barbier",
-          name: field("manager_name"),
-          phone: field("phone"),
-          email: field("email"),
-          businessName: field("salon_name"),
-          governorate: field("city") as Governorate,
-          address: field("address").trim() || undefined,
-        });
+        // Validates the form and texts the code; the account is created on
+        // /verification, which sends the same input back with the code.
+        const result = await signupUser(input);
         if (result.error) {
-          if (result.codeUsed) setCodeSent(false);
           setError(result.error);
           return;
         }
-        if (result.codeSent) {
-          setCodeSent(true);
-          return;
-        }
-        if (!result.ticket) return;
-        // Then sign in with the one-shot ticket to open the session.
-        await signIn.reset();
-        const { error } = await signIn.ticket({ ticket: result.ticket });
-        if (error || signIn.status !== "complete") {
-          setError("Compte créé — connectez-vous depuis la page de connexion.");
-          return;
-        }
-        const { error: finalizeError } = await signIn.finalize();
-        if (finalizeError) {
-          setError("Compte créé — connectez-vous depuis la page de connexion.");
-          return;
-        }
-        router.push("/dashbord_barber");
+        savePendingOtp({ kind: "signup", input });
+        router.push("/verification");
       } catch (err) {
         console.error("signup failed:", err);
         setError(
@@ -179,7 +165,12 @@ export default function InscriptionBarbierPage() {
 
         {/* Registration Form Card */}
         <div className="glass-card p-stack-lg focus-within:border-primary/40 rounded-xl shadow-lg transition-colors">
-          <form className="space-y-gutter" onSubmit={handleSubmit} noValidate>
+          <form
+            key={saved ? "saved" : "new"}
+            className="space-y-gutter"
+            onSubmit={handleSubmit}
+            noValidate
+          >
             {/* Salon Identity Group */}
             <div className="space-y-stack-md">
               <Label className="mb-1 block">Identité du Salon</Label>
@@ -188,6 +179,7 @@ export default function InscriptionBarbierPage() {
                 <Input
                   name="salon_name"
                   placeholder="Nom du salon"
+                  defaultValue={saved?.businessName}
                   required
                   type="text"
                   aria-invalid={!!fieldErrors.salon_name}
@@ -205,6 +197,7 @@ export default function InscriptionBarbierPage() {
                 <Input
                   name="manager_name"
                   placeholder="Nom du responsable"
+                  defaultValue={saved?.name}
                   required
                   type="text"
                   aria-invalid={!!fieldErrors.manager_name}
@@ -227,6 +220,7 @@ export default function InscriptionBarbierPage() {
                 <Select
                   name="city"
                   required
+                  defaultValue={saved?.governorate}
                   onValueChange={(v) => {
                     setCityChosen(true);
                     validateField("city", String(v));
@@ -249,12 +243,13 @@ export default function InscriptionBarbierPage() {
                   {fieldErrors.city}
                 </p>
               )}
-              {cityChosen && (
+              {(cityChosen || saved) && (
                 <div className="gold-glow relative">
                   <MapPin className="text-on-surface-variant pointer-events-none absolute top-1/2 left-3 size-[20px] -translate-y-1/2" />
                   <Input
                     name="address"
                     placeholder="Adresse exacte (rue, quartier...)"
+                    defaultValue={saved?.address}
                     type="text"
                     autoComplete="street-address"
                     className="h-auto rounded-lg py-3 pl-11"
@@ -266,6 +261,7 @@ export default function InscriptionBarbierPage() {
                 <Input
                   name="phone"
                   placeholder="Numéro de téléphone"
+                  defaultValue={saved?.phone}
                   required
                   type="tel"
                   aria-invalid={!!fieldErrors.phone}
@@ -283,6 +279,7 @@ export default function InscriptionBarbierPage() {
                 <Input
                   name="email"
                   placeholder="Adresse e-mail"
+                  defaultValue={saved?.email}
                   required
                   type="email"
                   autoComplete="email"
@@ -297,8 +294,6 @@ export default function InscriptionBarbierPage() {
                 </p>
               )}
             </div>
-
-            {codeSent && <OtpField onRestart={() => setCodeSent(false)} />}
 
             {error && (
               <p className="font-body-md text-sm text-red-400" role="alert">
@@ -317,7 +312,7 @@ export default function InscriptionBarbierPage() {
                   <RefreshCw className="size-4 animate-spin" />
                 ) : (
                   <span className="font-label-md text-label-md tracking-widest uppercase">
-                    {codeSent ? "Créer mon compte" : "Recevoir le code SMS"}
+                    Recevoir le code SMS
                   </span>
                 )}
               </Button>

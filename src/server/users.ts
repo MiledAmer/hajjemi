@@ -1,6 +1,6 @@
 "use server";
 
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { clerkClient } from "@clerk/nextjs/server";
 import { z } from "zod";
 import { db } from "@/server/db";
@@ -10,6 +10,23 @@ import { getSessionUser } from "@/server/session";
 import { codeRequestLimit, sendOtp, validateOtp } from "@/server/sms";
 import { markPhoneVerified } from "@/server/two-factor";
 import { DayOfWeek, Governorate, Role } from "../../generated/prisma";
+
+// "Salon Élégance" -> "salon-elegance"; a taken or non-Latin name gets a random
+// suffix. Not exported: every export of this file is a public endpoint.
+async function uniqueSlug(name: string) {
+  const base =
+    name
+      .normalize("NFD")
+      .replace(/\p{Diacritic}/gu, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "barber";
+  const taken = await db.barberProfile.findUnique({
+    where: { slug: base },
+    select: { id: true },
+  });
+  return taken ? `${base}-${randomBytes(3).toString("hex")}` : base;
+}
 
 const signupSchema = z.object({
   role: z.enum(["client", "barbier"]),
@@ -140,6 +157,7 @@ export async function signupUser(input: z.infer<typeof signupSchema>) {
         data: {
           userId: user.id,
           businessName: data.businessName,
+          slug: await uniqueSlug(data.businessName),
           governorate: data.governorate,
           address: data.address,
           // Default hours: Monday closed (no row), every other day 09:00–20:00.

@@ -76,7 +76,7 @@ function BarberCard({
           </p>
         )}
         <Link
-          href={`/barber/${barber.id}`}
+          href={`/barber/${barber.slug}`}
           className="font-label-md text-label-md bg-primary hover:bg-primary-fixed mt-2 block w-full rounded-lg py-3 text-center font-bold text-[#121212] shadow-[0_4px_12px_rgba(212,175,55,0.2)] transition-colors"
         >
           {viewProfileLabel}
