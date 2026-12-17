@@ -2785,6 +2785,7 @@ export namespace Prisma {
     id: string | null
     userId: string | null
     businessName: string | null
+    slug: string | null
     bio: string | null
     governorate: $Enums.Governorate | null
     address: string | null
@@ -2799,6 +2800,7 @@ export namespace Prisma {
     id: string | null
     userId: string | null
     businessName: string | null
+    slug: string | null
     bio: string | null
     governorate: $Enums.Governorate | null
     address: string | null
@@ -2813,6 +2815,7 @@ export namespace Prisma {
     id: number
     userId: number
     businessName: number
+    slug: number
     bio: number
     governorate: number
     address: number
@@ -2829,6 +2832,7 @@ export namespace Prisma {
     id?: true
     userId?: true
     businessName?: true
+    slug?: true
     bio?: true
     governorate?: true
     address?: true
@@ -2843,6 +2847,7 @@ export namespace Prisma {
     id?: true
     userId?: true
     businessName?: true
+    slug?: true
     bio?: true
     governorate?: true
     address?: true
@@ -2857,6 +2862,7 @@ export namespace Prisma {
     id?: true
     userId?: true
     businessName?: true
+    slug?: true
     bio?: true
     governorate?: true
     address?: true
@@ -2944,6 +2950,7 @@ export namespace Prisma {
     id: string
     userId: string
     businessName: string
+    slug: string
     bio: string | null
     governorate: $Enums.Governorate
     address: string | null
@@ -2975,6 +2982,7 @@ export namespace Prisma {
     id?: boolean
     userId?: boolean
     businessName?: boolean
+    slug?: boolean
     bio?: boolean
     governorate?: boolean
     address?: boolean
@@ -2994,6 +3002,7 @@ export namespace Prisma {
     id?: boolean
     userId?: boolean
     businessName?: boolean
+    slug?: boolean
     bio?: boolean
     governorate?: boolean
     address?: boolean
@@ -3009,6 +3018,7 @@ export namespace Prisma {
     id?: boolean
     userId?: boolean
     businessName?: boolean
+    slug?: boolean
     bio?: boolean
     governorate?: boolean
     address?: boolean
@@ -3024,6 +3034,7 @@ export namespace Prisma {
     id?: boolean
     userId?: boolean
     businessName?: boolean
+    slug?: boolean
     bio?: boolean
     governorate?: boolean
     address?: boolean
@@ -3034,7 +3045,7 @@ export namespace Prisma {
     updatedAt?: boolean
   }
 
-  export type BarberProfileOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "userId" | "businessName" | "bio" | "governorate" | "address" | "avatarUrl" | "coverImageUrl" | "planType" | "createdAt" | "updatedAt", ExtArgs["result"]["barberProfile"]>
+  export type BarberProfileOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "userId" | "businessName" | "slug" | "bio" | "governorate" | "address" | "avatarUrl" | "coverImageUrl" | "planType" | "createdAt" | "updatedAt", ExtArgs["result"]["barberProfile"]>
   export type BarberProfileInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     user?: boolean | UserDefaultArgs<ExtArgs>
     availability?: boolean | BarberProfile$availabilityArgs<ExtArgs>
@@ -3061,6 +3072,11 @@ export namespace Prisma {
       id: string
       userId: string
       businessName: string
+      /**
+       * Public URL handle (/barber/{slug}), set once at signup and kept on
+       * rename so printed QR posters keep working.
+       */
+      slug: string
       bio: string | null
       governorate: $Enums.Governorate
       address: string | null
@@ -3505,6 +3521,7 @@ export namespace Prisma {
     readonly id: FieldRef<"BarberProfile", 'String'>
     readonly userId: FieldRef<"BarberProfile", 'String'>
     readonly businessName: FieldRef<"BarberProfile", 'String'>
+    readonly slug: FieldRef<"BarberProfile", 'String'>
     readonly bio: FieldRef<"BarberProfile", 'String'>
     readonly governorate: FieldRef<"BarberProfile", 'Governorate'>
     readonly address: FieldRef<"BarberProfile", 'String'>
@@ -9419,6 +9436,7 @@ export namespace Prisma {
     id: 'id',
     userId: 'userId',
     businessName: 'businessName',
+    slug: 'slug',
     bio: 'bio',
     governorate: 'governorate',
     address: 'address',
@@ -9749,6 +9767,7 @@ export namespace Prisma {
     id?: StringFilter<"BarberProfile"> | string
     userId?: StringFilter<"BarberProfile"> | string
     businessName?: StringFilter<"BarberProfile"> | string
+    slug?: StringFilter<"BarberProfile"> | string
     bio?: StringNullableFilter<"BarberProfile"> | string | null
     governorate?: EnumGovernorateFilter<"BarberProfile"> | $Enums.Governorate
     address?: StringNullableFilter<"BarberProfile"> | string | null
@@ -9767,6 +9786,7 @@ export namespace Prisma {
     id?: SortOrder
     userId?: SortOrder
     businessName?: SortOrder
+    slug?: SortOrder
     bio?: SortOrderInput | SortOrder
     governorate?: SortOrder
     address?: SortOrderInput | SortOrder
@@ -9784,6 +9804,7 @@ export namespace Prisma {
   export type BarberProfileWhereUniqueInput = Prisma.AtLeast<{
     id?: string
     userId?: string
+    slug?: string
     AND?: BarberProfileWhereInput | BarberProfileWhereInput[]
     OR?: BarberProfileWhereInput[]
     NOT?: BarberProfileWhereInput | BarberProfileWhereInput[]
@@ -9800,12 +9821,13 @@ export namespace Prisma {
     availability?: BarberAvailabilityListRelationFilter
     appointments?: AppointmentListRelationFilter
     subscriptions?: SubscriptionListRelationFilter
-  }, "id" | "userId">
+  }, "id" | "userId" | "slug">
 
   export type BarberProfileOrderByWithAggregationInput = {
     id?: SortOrder
     userId?: SortOrder
     businessName?: SortOrder
+    slug?: SortOrder
     bio?: SortOrderInput | SortOrder
     governorate?: SortOrder
     address?: SortOrderInput | SortOrder
@@ -9826,6 +9848,7 @@ export namespace Prisma {
     id?: StringWithAggregatesFilter<"BarberProfile"> | string
     userId?: StringWithAggregatesFilter<"BarberProfile"> | string
     businessName?: StringWithAggregatesFilter<"BarberProfile"> | string
+    slug?: StringWithAggregatesFilter<"BarberProfile"> | string
     bio?: StringNullableWithAggregatesFilter<"BarberProfile"> | string | null
     governorate?: EnumGovernorateWithAggregatesFilter<"BarberProfile"> | $Enums.Governorate
     address?: StringNullableWithAggregatesFilter<"BarberProfile"> | string | null
@@ -10234,6 +10257,7 @@ export namespace Prisma {
   export type BarberProfileCreateInput = {
     id?: string
     businessName: string
+    slug: string
     bio?: string | null
     governorate: $Enums.Governorate
     address?: string | null
@@ -10252,6 +10276,7 @@ export namespace Prisma {
     id?: string
     userId: string
     businessName: string
+    slug: string
     bio?: string | null
     governorate: $Enums.Governorate
     address?: string | null
@@ -10268,6 +10293,7 @@ export namespace Prisma {
   export type BarberProfileUpdateInput = {
     id?: StringFieldUpdateOperationsInput | string
     businessName?: StringFieldUpdateOperationsInput | string
+    slug?: StringFieldUpdateOperationsInput | string
     bio?: NullableStringFieldUpdateOperationsInput | string | null
     governorate?: EnumGovernorateFieldUpdateOperationsInput | $Enums.Governorate
     address?: NullableStringFieldUpdateOperationsInput | string | null
@@ -10286,6 +10312,7 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     userId?: StringFieldUpdateOperationsInput | string
     businessName?: StringFieldUpdateOperationsInput | string
+    slug?: StringFieldUpdateOperationsInput | string
     bio?: NullableStringFieldUpdateOperationsInput | string | null
     governorate?: EnumGovernorateFieldUpdateOperationsInput | $Enums.Governorate
     address?: NullableStringFieldUpdateOperationsInput | string | null
@@ -10303,6 +10330,7 @@ export namespace Prisma {
     id?: string
     userId: string
     businessName: string
+    slug: string
     bio?: string | null
     governorate: $Enums.Governorate
     address?: string | null
@@ -10316,6 +10344,7 @@ export namespace Prisma {
   export type BarberProfileUpdateManyMutationInput = {
     id?: StringFieldUpdateOperationsInput | string
     businessName?: StringFieldUpdateOperationsInput | string
+    slug?: StringFieldUpdateOperationsInput | string
     bio?: NullableStringFieldUpdateOperationsInput | string | null
     governorate?: EnumGovernorateFieldUpdateOperationsInput | $Enums.Governorate
     address?: NullableStringFieldUpdateOperationsInput | string | null
@@ -10330,6 +10359,7 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     userId?: StringFieldUpdateOperationsInput | string
     businessName?: StringFieldUpdateOperationsInput | string
+    slug?: StringFieldUpdateOperationsInput | string
     bio?: NullableStringFieldUpdateOperationsInput | string | null
     governorate?: EnumGovernorateFieldUpdateOperationsInput | $Enums.Governorate
     address?: NullableStringFieldUpdateOperationsInput | string | null
@@ -10858,6 +10888,7 @@ export namespace Prisma {
     id?: SortOrder
     userId?: SortOrder
     businessName?: SortOrder
+    slug?: SortOrder
     bio?: SortOrder
     governorate?: SortOrder
     address?: SortOrder
@@ -10872,6 +10903,7 @@ export namespace Prisma {
     id?: SortOrder
     userId?: SortOrder
     businessName?: SortOrder
+    slug?: SortOrder
     bio?: SortOrder
     governorate?: SortOrder
     address?: SortOrder
@@ -10886,6 +10918,7 @@ export namespace Prisma {
     id?: SortOrder
     userId?: SortOrder
     businessName?: SortOrder
+    slug?: SortOrder
     bio?: SortOrder
     governorate?: SortOrder
     address?: SortOrder
@@ -11769,6 +11802,7 @@ export namespace Prisma {
   export type BarberProfileCreateWithoutUserInput = {
     id?: string
     businessName: string
+    slug: string
     bio?: string | null
     governorate: $Enums.Governorate
     address?: string | null
@@ -11785,6 +11819,7 @@ export namespace Prisma {
   export type BarberProfileUncheckedCreateWithoutUserInput = {
     id?: string
     businessName: string
+    slug: string
     bio?: string | null
     governorate: $Enums.Governorate
     address?: string | null
@@ -11851,6 +11886,7 @@ export namespace Prisma {
   export type BarberProfileUpdateWithoutUserInput = {
     id?: StringFieldUpdateOperationsInput | string
     businessName?: StringFieldUpdateOperationsInput | string
+    slug?: StringFieldUpdateOperationsInput | string
     bio?: NullableStringFieldUpdateOperationsInput | string | null
     governorate?: EnumGovernorateFieldUpdateOperationsInput | $Enums.Governorate
     address?: NullableStringFieldUpdateOperationsInput | string | null
@@ -11867,6 +11903,7 @@ export namespace Prisma {
   export type BarberProfileUncheckedUpdateWithoutUserInput = {
     id?: StringFieldUpdateOperationsInput | string
     businessName?: StringFieldUpdateOperationsInput | string
+    slug?: StringFieldUpdateOperationsInput | string
     bio?: NullableStringFieldUpdateOperationsInput | string | null
     governorate?: EnumGovernorateFieldUpdateOperationsInput | $Enums.Governorate
     address?: NullableStringFieldUpdateOperationsInput | string | null
@@ -12141,6 +12178,7 @@ export namespace Prisma {
   export type BarberProfileCreateWithoutAvailabilityInput = {
     id?: string
     businessName: string
+    slug: string
     bio?: string | null
     governorate: $Enums.Governorate
     address?: string | null
@@ -12158,6 +12196,7 @@ export namespace Prisma {
     id?: string
     userId: string
     businessName: string
+    slug: string
     bio?: string | null
     governorate: $Enums.Governorate
     address?: string | null
@@ -12189,6 +12228,7 @@ export namespace Prisma {
   export type BarberProfileUpdateWithoutAvailabilityInput = {
     id?: StringFieldUpdateOperationsInput | string
     businessName?: StringFieldUpdateOperationsInput | string
+    slug?: StringFieldUpdateOperationsInput | string
     bio?: NullableStringFieldUpdateOperationsInput | string | null
     governorate?: EnumGovernorateFieldUpdateOperationsInput | $Enums.Governorate
     address?: NullableStringFieldUpdateOperationsInput | string | null
@@ -12206,6 +12246,7 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     userId?: StringFieldUpdateOperationsInput | string
     businessName?: StringFieldUpdateOperationsInput | string
+    slug?: StringFieldUpdateOperationsInput | string
     bio?: NullableStringFieldUpdateOperationsInput | string | null
     governorate?: EnumGovernorateFieldUpdateOperationsInput | $Enums.Governorate
     address?: NullableStringFieldUpdateOperationsInput | string | null
@@ -12252,6 +12293,7 @@ export namespace Prisma {
   export type BarberProfileCreateWithoutAppointmentsInput = {
     id?: string
     businessName: string
+    slug: string
     bio?: string | null
     governorate: $Enums.Governorate
     address?: string | null
@@ -12269,6 +12311,7 @@ export namespace Prisma {
     id?: string
     userId: string
     businessName: string
+    slug: string
     bio?: string | null
     governorate: $Enums.Governorate
     address?: string | null
@@ -12337,6 +12380,7 @@ export namespace Prisma {
   export type BarberProfileUpdateWithoutAppointmentsInput = {
     id?: StringFieldUpdateOperationsInput | string
     businessName?: StringFieldUpdateOperationsInput | string
+    slug?: StringFieldUpdateOperationsInput | string
     bio?: NullableStringFieldUpdateOperationsInput | string | null
     governorate?: EnumGovernorateFieldUpdateOperationsInput | $Enums.Governorate
     address?: NullableStringFieldUpdateOperationsInput | string | null
@@ -12354,6 +12398,7 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     userId?: StringFieldUpdateOperationsInput | string
     businessName?: StringFieldUpdateOperationsInput | string
+    slug?: StringFieldUpdateOperationsInput | string
     bio?: NullableStringFieldUpdateOperationsInput | string | null
     governorate?: EnumGovernorateFieldUpdateOperationsInput | $Enums.Governorate
     address?: NullableStringFieldUpdateOperationsInput | string | null
@@ -12369,6 +12414,7 @@ export namespace Prisma {
   export type BarberProfileCreateWithoutSubscriptionsInput = {
     id?: string
     businessName: string
+    slug: string
     bio?: string | null
     governorate: $Enums.Governorate
     address?: string | null
@@ -12386,6 +12432,7 @@ export namespace Prisma {
     id?: string
     userId: string
     businessName: string
+    slug: string
     bio?: string | null
     governorate: $Enums.Governorate
     address?: string | null
@@ -12417,6 +12464,7 @@ export namespace Prisma {
   export type BarberProfileUpdateWithoutSubscriptionsInput = {
     id?: StringFieldUpdateOperationsInput | string
     businessName?: StringFieldUpdateOperationsInput | string
+    slug?: StringFieldUpdateOperationsInput | string
     bio?: NullableStringFieldUpdateOperationsInput | string | null
     governorate?: EnumGovernorateFieldUpdateOperationsInput | $Enums.Governorate
     address?: NullableStringFieldUpdateOperationsInput | string | null
@@ -12434,6 +12482,7 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     userId?: StringFieldUpdateOperationsInput | string
     businessName?: StringFieldUpdateOperationsInput | string
+    slug?: StringFieldUpdateOperationsInput | string
     bio?: NullableStringFieldUpdateOperationsInput | string | null
     governorate?: EnumGovernorateFieldUpdateOperationsInput | $Enums.Governorate
     address?: NullableStringFieldUpdateOperationsInput | string | null

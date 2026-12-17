@@ -136,6 +136,7 @@ exports.Prisma.BarberProfileScalarFieldEnum = {
   id: 'id',
   userId: 'userId',
   businessName: 'businessName',
+  slug: 'slug',
   bio: 'bio',
   governorate: 'governorate',
   address: 'address',

@@ -19,8 +19,8 @@ export default async function ProfilBarberPage({
   if (!profile) notFound();
 
   const [availability, busySlots] = await Promise.all([
-    listAvailability(id),
-    listBusySlots(id),
+    listAvailability(profile.id),
+    listBusySlots(profile.id),
   ]);
 
   return (

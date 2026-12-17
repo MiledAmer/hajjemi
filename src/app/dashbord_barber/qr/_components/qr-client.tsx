@@ -9,10 +9,10 @@ import { Card } from "@/components/ui/card";
 import { renderQrPoster } from "@/lib/qr-poster";
 
 export function QrClient({
-  barberId,
+  slug,
   businessName,
 }: {
-  barberId: string;
+  slug: string;
   businessName: string;
 }) {
   const router = useRouter();
@@ -28,7 +28,7 @@ export function QrClient({
   // Absolute link to the barber's public page — built from the live origin so
   // the QR works whatever domain the app is served from.
   useEffect(() => {
-    const url = `${window.location.origin}/barber/${barberId}`;
+    const url = `${window.location.origin}/barber/${slug}`;
     setPublicUrl(url);
     renderQrPoster({ url, businessName })
       .then(setDataUrl)
@@ -36,7 +36,7 @@ export function QrClient({
         console.error("QR poster generation failed:", e);
         setPosterError("Impossible de générer l'affiche. Rechargez la page.");
       });
-  }, [barberId, businessName]);
+  }, [slug, businessName]);
 
   function download() {
     if (!dataUrl) return;
