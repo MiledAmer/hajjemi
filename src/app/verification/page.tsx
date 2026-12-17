@@ -7,7 +7,7 @@ import { useClerk, useSignIn } from "@clerk/nextjs";
 import { LogoWithName } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { OtpInput } from "@/components/ui/otp-input";
 import { Label } from "@/components/ui/label";
 import {
   checkBarberEmail,
@@ -64,6 +64,7 @@ export default function VerificationPage() {
   const [pending, setPending] = useState<PendingOtp | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [code, setCode] = useState("");
   const [busy, startTransition] = useTransition();
   const started = useRef(false);
 
@@ -195,9 +196,6 @@ export default function VerificationPage() {
 
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const code = (
-      (new FormData(e.currentTarget).get("code") as string) ?? ""
-    ).trim();
     if (!pending) return;
     if (!/^\d{6}$/.test(code)) {
       setError("Le code contient 6 chiffres.");
@@ -258,16 +256,7 @@ export default function VerificationPage() {
                 <Label htmlFor="code">
                   {isEmail ? "Code reçu par e-mail" : "Code reçu par SMS"}
                 </Label>
-                <Input
-                  id="code"
-                  name="code"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  maxLength={6}
-                  placeholder="123456"
-                  autoFocus
-                  className="h-auto rounded-lg py-3"
-                />
+                <OtpInput id="code" value={code} onChange={setCode} autoFocus />
                 <button
                   type="button"
                   disabled={busy || !pending}
