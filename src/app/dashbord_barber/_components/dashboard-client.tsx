@@ -20,6 +20,7 @@ import {
   Phone,
   QrCode,
   User,
+  X,
 } from "lucide-react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -32,6 +33,7 @@ import { respondToAppointment } from "@/server/appointments";
 import { setDailyHours } from "@/server/barber-availability";
 import { updateBarberProfile } from "@/server/barber-profiles";
 import { uploadImage } from "@/server/uploads";
+import { AutoRefresh } from "./auto-refresh";
 import { SalonTeamCard, type SalonInfo } from "./salon-team-card";
 import { updateBarberContact } from "@/server/users";
 import type {
@@ -158,14 +160,19 @@ export function DashboardClient({
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [requestError, setRequestError] = useState<string | null>(null);
 
-  // New requests arrive while the barber has the dashboard open: re-fetch the
-  // server data every 30s (only while the tab is visible).
+  // A co-worker just validated by the salon owner: one-time welcome notice
+  // (dismissal remembered per device).
+  const welcomeKey = `hajjemi:welcome:${profile.id}`;
+  const [showWelcome, setShowWelcome] = useState(false);
   useEffect(() => {
-    const id = setInterval(() => {
-      if (document.visibilityState === "visible") router.refresh();
-    }, 30_000);
-    return () => clearInterval(id);
-  }, [router]);
+    if (salon?.role === "member" && !localStorage.getItem(welcomeKey)) {
+      setShowWelcome(true);
+    }
+  }, [salon, welcomeKey]);
+  function dismissWelcome() {
+    localStorage.setItem(welcomeKey, "1");
+    setShowWelcome(false);
+  }
 
   const [optimisticAppointments, applyStatus] = useOptimistic(
     appointments,
@@ -396,6 +403,41 @@ export function DashboardClient({
       </header>
 
       <main className="px-container-margin pt-stack-lg mx-auto min-h-screen w-full max-w-7xl pb-20 md:pb-12">
+        {/* New requests arrive while the dashboard is open. */}
+        <AutoRefresh ms={30_000} />
+
+        {showWelcome && salon?.role === "member" && (
+          <Card
+            role="status"
+            className="border-primary/40 bg-primary/10 p-gutter mb-stack-lg gap-stack-sm relative rounded-xl border"
+          >
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={t.dismiss}
+              onClick={dismissWelcome}
+              className="text-on-surface-variant absolute top-2 right-2"
+            >
+              <X className="size-4" />
+            </Button>
+            <p className="font-headline-md text-headline-md flex items-center gap-2 pr-8">
+              <Bell className="text-primary size-5 shrink-0" />
+              {t.welcomeTitle(salon.salonName)}
+            </p>
+            <p className="font-body-md text-on-surface-variant">
+              {t.welcomeBody}
+            </p>
+            <Button
+              onClick={() => {
+                dismissWelcome();
+                setView("profile");
+              }}
+              className="bg-primary text-on-primary h-auto self-start rounded-lg px-4 py-2 font-bold"
+            >
+              {t.welcomeCta}
+            </Button>
+          </Card>
+        )}
         {/* View: Dashboard */}
         {view === "dashboard" && (
           <section>

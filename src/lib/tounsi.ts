@@ -158,6 +158,11 @@ export const dashboard = {
     removeConfirm: (name: string) => `Retirer ${name} de votre salon ?`,
     memberOf: (salon: string) =>
       `Vous faites partie de l'équipe du salon ${salon}.`,
+    welcomeTitle: (salon: string) => `Bienvenue dans l'équipe ${salon} !`,
+    welcomeBody:
+      "Vos horaires ont été copiés de ceux du salon. Ajoutez votre e-mail et adaptez votre agenda comme vous le souhaitez.",
+    welcomeCta: "Modifier mon profil",
+    dismiss: "Fermer",
     weeklyLimitReached:
       "Impossible de confirmer : ce client a déjà 3 rendez-vous confirmés cette semaine.",
     requestError: "Action impossible pour le moment. Réessayez.",
@@ -222,6 +227,11 @@ export const dashboard = {
     removeMember: "Na77i mel équipe",
     removeConfirm: (name: string) => `Tna77i ${name} mel salon ?`,
     memberOf: (salon: string) => `Enti m3a l'équipe mta3 salon ${salon}.`,
+    welcomeTitle: (salon: string) => `Mar7ba bik fel équipe ${salon} !`,
+    welcomeBody:
+      "El wa9t mte3ek tawa kif wa9t el salon. Zid el e-mail mte3ek w badel l'agenda kif ma t7eb.",
+    welcomeCta: "Badel el profil",
+    dismiss: "Sakker",
     weeklyLimitReached:
       "Manajmch nconfirmé : el client 3andou déjà 3 rendez-vous confirmés hal jom3a.",
     requestError: "Ma najjamnech nA3mlou el 7aja tawa. 3awed.",

@@ -10,6 +10,7 @@ import {
   listSalonTeam,
 } from "@/server/queries";
 import { getSessionBarberProfile, getSessionUser } from "@/server/session";
+import { AutoRefresh } from "./_components/auto-refresh";
 import { DashboardClient } from "./_components/dashboard-client";
 import type { SalonInfo } from "./_components/salon-team-card";
 
@@ -72,8 +73,10 @@ function GuestWaiting({ phone }: { phone: string | null }) {
           recevrez un code SMS, communiquez-le-lui pour valider votre compte.
         </p>
         <p className="font-body-md text-on-surface-variant">
-          Une fois validé, rechargez cette page pour accéder à votre agenda.
+          Une fois validé, votre agenda s&apos;ouvre automatiquement.
         </p>
+        {/* ponytail: 5s polling, swap for a push/SSE channel if guests pile up */}
+        <AutoRefresh ms={5_000} />
         <SignOutButton redirectUrl="/connexion">
           <Button variant="outline">Déconnexion</Button>
         </SignOutButton>
