@@ -14,7 +14,7 @@ import {
   User,
 } from "lucide-react";
 
-import { Logo } from "@/components/logo";
+import { LogoWithName } from "@/components/logo";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -142,10 +142,10 @@ export function SearchClient({
       <header className="bg-surface sticky top-0 z-40 w-full shadow-sm">
         <div className="px-container-margin mx-auto flex h-16 w-full max-w-7xl items-center justify-between">
           <h1 className="md:hidden">
-            <Logo className="size-11" />
+            <LogoWithName size="sm" />
           </h1>
           <div className="gap-stack-lg hidden items-center md:flex">
-            <Logo className="size-11" />
+            <LogoWithName size="sm" />
             {navLinks.map((link) => (
               <Link
                 key={link.href}

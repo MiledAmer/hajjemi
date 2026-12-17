@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export default async function AppointmentsPage() {
   const user = await getSessionUser();
   if (!user) redirect("/connexion?redirect_url=%2Fappointments");
-  if (user.role === "BARBER") redirect("/dashbord_barber");
+  if (user.role !== "CLIENT") redirect("/dashbord_barber");
   const appointments = await listAppointmentsByClient(user.id);
   return <AppointmentsClient appointments={appointments} />;
 }

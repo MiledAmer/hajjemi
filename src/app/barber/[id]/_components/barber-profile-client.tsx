@@ -14,7 +14,7 @@ import {
   MapPin,
 } from "lucide-react";
 
-import { Logo } from "@/components/logo";
+import { LogoWithName } from "@/components/logo";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -27,10 +27,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  APPOINTMENT_DURATION_MINUTES,
-  SLOT_STEP_MINUTES,
-} from "@/lib/booking";
+import { APPOINTMENT_DURATION_MINUTES, SLOT_STEP_MINUTES } from "@/lib/booking";
 import { GOVERNORATE_LABELS } from "@/lib/governorate";
 import { barberProfile as content, useLang } from "@/lib/tounsi";
 import { cn } from "@/lib/utils";
@@ -41,6 +38,12 @@ import type {
 } from "../../../../../generated/prisma";
 
 type BusySlot = { startAt: Date; endAt: Date };
+type TeamMember = {
+  id: string;
+  slug: string;
+  avatarUrl: string | null;
+  user: { name: string };
+};
 
 function toInput(d: Date) {
   const pad = (n: number) => n.toString().padStart(2, "0");
@@ -213,7 +216,10 @@ function DatePicker({
           <ChevronLeft className="size-4" />
         </Button>
         <span className="font-label-md text-label-md text-on-surface capitalize">
-          {month.toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}
+          {month.toLocaleDateString("fr-FR", {
+            month: "long",
+            year: "numeric",
+          })}
         </span>
         <Button
           type="button"
@@ -268,10 +274,16 @@ function DatePicker({
 
 export function BarberProfileClient({
   profile,
+  team,
+  bookingBarberId,
   availability,
   busySlots,
 }: {
   profile: BarberProfile & { user: { name: string } };
+  /// Owner + co-workers of a SALON shop, empty otherwise.
+  team: TeamMember[];
+  /// Barber whose calendar is shown; null while a salon client hasn't picked.
+  bookingBarberId: string | null;
   availability: BarberAvailability[];
   busySlots: BusySlot[];
 }) {
@@ -338,14 +350,24 @@ export function BarberProfileClient({
       setBookingResult({ status: "error", message: t.barberCannotBook });
       return;
     }
-    if (!startAtInput || selectedDayOff || !daySlots.includes(selectedMinutes))
+    if (
+      !bookingBarberId ||
+      !startAtInput ||
+      selectedDayOff ||
+      !daySlots.includes(selectedMinutes)
+    )
       return;
     setConfirmOpen(true);
   }
 
   function bookAppointment() {
     setConfirmOpen(false);
-    if (!startAtInput || selectedDayOff || !daySlots.includes(selectedMinutes))
+    if (
+      !bookingBarberId ||
+      !startAtInput ||
+      selectedDayOff ||
+      !daySlots.includes(selectedMinutes)
+    )
       return;
     const startAt = new Date(startAtInput);
     const endAt = new Date(
@@ -355,7 +377,7 @@ export function BarberProfileClient({
     startTransition(async () => {
       try {
         const result = await createAppointment({
-          barberId: profile.id,
+          barberId: bookingBarberId,
           startAt,
         });
         if (!result.ok) {
@@ -400,7 +422,7 @@ export function BarberProfileClient({
           >
             <ArrowLeft className="size-5" />
           </Button>
-          <Logo className="size-10" />
+          <LogoWithName size="sm" />
         </div>
         <div className="gap-stack-lg flex items-center">
           {navLinks.map((link) => (
@@ -582,7 +604,49 @@ export function BarberProfileClient({
               </Button>
             </div>
           )}
-          <div className="flex flex-col gap-2">
+          {team.length > 0 && (
+            <div className="mb-stack-md flex flex-col gap-2">
+              <span className="font-label-md text-label-md text-on-surface-variant">
+                {t.chooseBarber}
+              </span>
+              <div className="grid grid-cols-3 gap-2">
+                {team.map((m) => (
+                  <Link
+                    key={m.id}
+                    href={{ query: { b: m.slug } }}
+                    replace
+                    scroll={false}
+                    aria-current={m.id === bookingBarberId ? "true" : undefined}
+                    className={cn(
+                      "flex flex-col items-center gap-2 rounded-lg border p-3 transition-colors",
+                      m.id === bookingBarberId
+                        ? "border-primary bg-primary/10"
+                        : "border-surface-variant hover:bg-surface-variant",
+                    )}
+                  >
+                    <Avatar className="size-12">
+                      <AvatarImage
+                        alt={m.user.name}
+                        src={m.avatarUrl ?? undefined}
+                      />
+                      <AvatarFallback>{m.user.name[0]}</AvatarFallback>
+                    </Avatar>
+                    <span className="font-label-sm text-label-sm text-on-surface line-clamp-2 text-center">
+                      {m.user.name}
+                    </span>
+                  </Link>
+                ))}
+              </div>
+              {!bookingBarberId && (
+                <p className="font-body-md text-on-surface-variant text-sm">
+                  {t.chooseBarberHint}
+                </p>
+              )}
+            </div>
+          )}
+          <div
+            className={cn("flex flex-col gap-2", !bookingBarberId && "hidden")}
+          >
             <span className="font-label-md text-label-md text-on-surface-variant">
               {t.dateTimeLabel}
             </span>
@@ -604,9 +668,7 @@ export function BarberProfileClient({
                 : t.pickDate}
             </Button>
             {selectedDayOff && (
-              <p className="text-destructive font-body-md">
-                {t.dayOffWarning}
-              </p>
+              <p className="text-destructive font-body-md">{t.dayOffWarning}</p>
             )}
           </div>
 
@@ -652,9 +714,7 @@ export function BarberProfileClient({
                   </div>
                 ) : (
                   !selectedDayOff && (
-                    <p className="text-destructive font-body-md">
-                      {t.noSlots}
-                    </p>
+                    <p className="text-destructive font-body-md">{t.noSlots}</p>
                   )
                 )}
               </div>
@@ -682,17 +742,17 @@ export function BarberProfileClient({
               {bookingResult.message}
             </p>
           )}
-
         </section>
       </main>
 
       {/* Floating Action Button Area (Mobile Book Now) */}
-      <div
-        className="glass-panel px-container-margin py-stack-md pb-safe fixed bottom-0 left-0 z-40 w-full shadow-[0_-8px_16px_rgba(0,0,0,0.4)] md:hidden"
-      >
+      <div className="glass-panel px-container-margin py-stack-md pb-safe fixed bottom-0 left-0 z-40 w-full shadow-[0_-8px_16px_rgba(0,0,0,0.4)] md:hidden">
         <Button
           disabled={
-            isPending || selectedDayOff || !daySlots.includes(selectedMinutes)
+            isPending ||
+            !bookingBarberId ||
+            selectedDayOff ||
+            !daySlots.includes(selectedMinutes)
           }
           onClick={requestBooking}
           className="shadow-ambient bg-primary font-headline-md text-background h-auto w-full gap-2 rounded-lg py-3 text-[18px]"
@@ -707,7 +767,10 @@ export function BarberProfileClient({
         <Card className="fade-in-up shadow-ambient border-surface-variant bg-surface-container-high w-80 gap-0 rounded-xl border p-4 delay-200">
           <Button
             disabled={
-              isPending || selectedDayOff || !daySlots.includes(selectedMinutes)
+              isPending ||
+              !bookingBarberId ||
+              selectedDayOff ||
+              !daySlots.includes(selectedMinutes)
             }
             onClick={requestBooking}
             className="font-label-md text-label-md bg-primary text-background h-auto w-full rounded-lg py-3 shadow-sm hover:opacity-90"

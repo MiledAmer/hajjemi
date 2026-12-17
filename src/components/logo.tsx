@@ -2,21 +2,6 @@ import Link from "next/link";
 
 import { cn } from "@/lib/utils";
 
-// Brand logo (public/logo.svg). It always links to the home page, wherever
-// it appears. Size it with `className` (e.g. "size-10").
-export function Logo({ className }: { className?: string }) {
-  return (
-    <Link href="/" aria-label="Hajjemi — Accueil" className="shrink-0">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src="/logo.svg"
-        alt="Hajjemi"
-        className={cn("size-10 rounded-[22%]", className)}
-      />
-    </Link>
-  );
-}
-
 const LOCKUP = {
   lg: { logo: "size-14", text: "text-3xl" },
   md: { logo: "size-12", text: "text-2xl" },

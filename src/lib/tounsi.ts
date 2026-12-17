@@ -149,6 +149,20 @@ export const dashboard = {
     addressLabel: "Adresse",
     logout: "Déconnexion",
     shareQr: "Partager via QR Code",
+    team: "Mon équipe",
+    teamHint:
+      "Jusqu'à 2 collaborateurs. Il s'inscrit d'abord comme « Barbier invité », puis vous entrez son numéro et le code SMS qu'il a reçu. Vos clients choisiront parmi vous sur la page du salon.",
+    memberPhone: "Téléphone du barbier",
+    addMember: "Ajouter",
+    removeMember: "Retirer de l'équipe",
+    removeConfirm: (name: string) => `Retirer ${name} de votre salon ?`,
+    memberOf: (salon: string) =>
+      `Vous faites partie de l'équipe du salon ${salon}.`,
+    welcomeTitle: (salon: string) => `Bienvenue dans l'équipe ${salon} !`,
+    welcomeBody:
+      "Vos horaires ont été copiés de ceux du salon. Ajoutez votre e-mail et adaptez votre agenda comme vous le souhaitez.",
+    welcomeCta: "Modifier mon profil",
+    dismiss: "Fermer",
     weeklyLimitReached:
       "Impossible de confirmer : ce client a déjà 3 rendez-vous confirmés cette semaine.",
     requestError: "Action impossible pour le moment. Réessayez.",
@@ -205,6 +219,19 @@ export const dashboard = {
     addressLabel: "Adresse",
     logout: "Khrouj",
     shareQr: "Partager b QR Code",
+    team: "L'équipe mte3i",
+    teamHint:
+      "Hatta 2 hajjema. Ya3mel compte « Barbier invité » lowel, ba3d enti tekteb numérou w el code SMS elli jeh. El clients ye5tarou binetkom fel page mta3 el salon.",
+    memberPhone: "Numéro el hajjem",
+    addMember: "Zid",
+    removeMember: "Na77i mel équipe",
+    removeConfirm: (name: string) => `Tna77i ${name} mel salon ?`,
+    memberOf: (salon: string) => `Enti m3a l'équipe mta3 salon ${salon}.`,
+    welcomeTitle: (salon: string) => `Mar7ba bik fel équipe ${salon} !`,
+    welcomeBody:
+      "El wa9t mte3ek tawa kif wa9t el salon. Zid el e-mail mte3ek w badel l'agenda kif ma t7eb.",
+    welcomeCta: "Badel el profil",
+    dismiss: "Sakker",
     weeklyLimitReached:
       "Manajmch nconfirmé : el client 3andou déjà 3 rendez-vous confirmés hal jom3a.",
     requestError: "Ma najjamnech nA3mlou el 7aja tawa. 3awed.",
@@ -311,6 +338,8 @@ export const barberProfile = {
     open: "Ouvert",
     openShort: "Ouv.",
     closedStatus: "Fermé",
+    chooseBarber: "Choisissez votre barbier",
+    chooseBarberHint: "Sélectionnez un barbier pour voir ses disponibilités.",
     dateTimeLabel: "Date et heure du rendez-vous",
     dayOffWarning: "Le barbier est fermé ce jour-là. Choisissez un autre jour.",
     noSlots: "Aucun créneau disponible ce jour-là.",
@@ -357,6 +386,8 @@ export const barberProfile = {
     open: "Ma7loul",
     openShort: "Ma7.",
     closedStatus: "Ma8lou9",
+    chooseBarber: "Ekhtar el hajjem mte3ek",
+    chooseBarberHint: "Ekhtar hajjem bech tchouf wa9tech disponible.",
     dateTimeLabel: "Wa9t maw3dek",
     dayOffWarning: "El barbier maye5damch fel nhar hedha. Ekhtar nhar ekher.",
     noSlots: "Ma fama 7ata créneau disponible fel nhar hedha.",

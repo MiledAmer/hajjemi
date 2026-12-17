@@ -1,10 +1,12 @@
 import Link from "next/link";
+import { LogoWithName } from "@/components/logo";
 
 import { buttonVariants } from "@/components/ui/button";
 
 export default function NotFound() {
   return (
     <main className="bg-background text-on-background flex min-h-screen flex-col items-center justify-center gap-4 px-6 text-center">
+      <LogoWithName size="lg" className="mb-stack-md" />
       <h1 className="font-headline-lg-mobile text-headline-lg-mobile text-primary">
         Page introuvable
       </h1>

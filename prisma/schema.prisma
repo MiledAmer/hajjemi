@@ -25,6 +25,9 @@ datasource db {
 enum Role {
   CLIENT
   BARBER
+  /// Barber who signed up to join a salon: becomes BARBER once the salon
+  /// owner validates them with their SMS code (server/barber-profiles.ts).
+  GUEST
 }
 
 /// Tunisia's 24 governorates. Fixed, small, and unlikely to change — an enum
@@ -149,6 +152,13 @@ model BarberProfile {
   /// and billing history.
   planType PlanType @default(BASIC)
 
+  /// Set when this barber works in the shop of an owner on the SALON plan
+  /// (at most 2 per owner, see server/barber-profiles.ts). Each keeps their
+  /// own profile, hours and appointments; the owner's public page lists them.
+  salonOwnerId String?
+  salonOwner   BarberProfile?  @relation("SalonTeam", fields: [salonOwnerId], references: [id], onDelete: SetNull)
+  salonMembers BarberProfile[] @relation("SalonTeam")
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -156,6 +166,7 @@ model BarberProfile {
   appointments  Appointment[]
   subscriptions Subscription[]
 
+  @@index([salonOwnerId])
   @@map("barber_profiles")
 }
 

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { Phone, User } from "lucide-react";
 
-import { Logo } from "@/components/logo";
+import { LogoWithName } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -98,7 +98,7 @@ export default function InscriptionClientPage() {
         {/* Header Branding */}
         <header className="mb-section-gap flex flex-col items-center text-center">
           <h1 className="mb-gutter">
-            <Logo className="size-24" />
+            <LogoWithName size="lg" />
           </h1>
           <p className="font-body-md text-on-surface-variant opacity-80">
             Rejoignez l&apos;élite du grooming en Tunisie

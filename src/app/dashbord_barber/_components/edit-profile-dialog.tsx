@@ -1,6 +1,11 @@
 "use client";
 
-import { type ChangeEvent, type FormEvent, useState, useTransition } from "react";
+import {
+  type ChangeEvent,
+  type FormEvent,
+  useState,
+  useTransition,
+} from "react";
 import { Camera, SquarePen } from "lucide-react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -15,6 +20,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { OtpInput } from "@/components/ui/otp-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { type Lang, editProfileDialog as strings } from "@/lib/tounsi";
@@ -141,7 +147,8 @@ export function EditProfileDialog({
     setNameError(nameBad);
     setPhoneError(phoneBad ? "Le numéro doit contenir 8 chiffres." : null);
     setEmailError(emailBad ? "Adresse e-mail invalide." : null);
-    if (nameBad || phoneBad || emailBad || isUploadingAvatar || isSaving) return;
+    if (nameBad || phoneBad || emailBad || isUploadingAvatar || isSaving)
+      return;
     // An open day with end <= start is invalid — flag it so the barber sees why
     // the save was blocked instead of it failing silently.
     const missingTime = DAY_KEYS.some(
@@ -203,7 +210,10 @@ export function EditProfileDialog({
 
           <div className="relative mx-auto mb-2 size-24">
             <Avatar className="border-primary size-24 border-2 p-1">
-              <AvatarImage alt={s.changePhotoAria} src={avatarUrl || undefined} />
+              <AvatarImage
+                alt={s.changePhotoAria}
+                src={avatarUrl || undefined}
+              />
               <AvatarFallback>{name[0]}</AvatarFallback>
             </Avatar>
             <label
@@ -288,16 +298,16 @@ export function EditProfileDialog({
               <Label htmlFor="edit-profile-code">
                 {lang === "fr" ? "Code reçu par SMS" : "Code elli jek b SMS"}
               </Label>
-              <Input
+              <OtpInput
                 id="edit-profile-code"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={6}
                 value={code}
-                onChange={(event) => setCode(event.target.value)}
+                onChange={setCode}
                 autoFocus
               />
-              <p className="text-on-surface-variant font-label-sm" role="status">
+              <p
+                className="text-on-surface-variant font-label-sm"
+                role="status"
+              >
                 {lang === "fr"
                   ? "Un code a été envoyé au nouveau numéro. Saisissez-le puis enregistrez."
                   : "Ba3thnelek code 3al noumrou ejdid. Ektbou w 7afedh."}
@@ -315,7 +325,9 @@ export function EditProfileDialog({
               onChange={(event) => setEmail(event.target.value)}
               onBlur={(e) =>
                 setEmailError(
-                  validEmail(e.target.value) ? null : "Adresse e-mail invalide.",
+                  validEmail(e.target.value)
+                    ? null
+                    : "Adresse e-mail invalide.",
                 )
               }
               placeholder="vous@exemple.com"
@@ -347,7 +359,9 @@ export function EditProfileDialog({
                         <Input
                           type="time"
                           value={d.start}
-                          onChange={(e) => setDay(key, { start: e.target.value })}
+                          onChange={(e) =>
+                            setDay(key, { start: e.target.value })
+                          }
                           className="flex-1"
                         />
                         <span className="text-on-surface-variant">-</span>
@@ -380,7 +394,9 @@ export function EditProfileDialog({
 
           <DialogFooter>
             <DialogClose
-              render={<Button type="button" variant="outline" disabled={isSaving} />}
+              render={
+                <Button type="button" variant="outline" disabled={isSaving} />
+              }
             >
               {s.cancel}
             </DialogClose>

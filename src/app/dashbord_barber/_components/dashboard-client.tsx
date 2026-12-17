@@ -20,17 +20,21 @@ import {
   Phone,
   QrCode,
   User,
+  X,
 } from "lucide-react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { LogoWithName } from "@/components/logo";
 import { dashboard as dashboardContent, useLang } from "@/lib/tounsi";
 import { respondToAppointment } from "@/server/appointments";
 import { setDailyHours } from "@/server/barber-availability";
 import { updateBarberProfile } from "@/server/barber-profiles";
 import { uploadImage } from "@/server/uploads";
+import { AutoRefresh } from "./auto-refresh";
+import { SalonTeamCard, type SalonInfo } from "./salon-team-card";
 import { updateBarberContact } from "@/server/users";
 import type {
   Appointment,
@@ -116,7 +120,9 @@ function hhmmToMinutes(s: string) {
 
 // Availability rows (one per open day) → the 7-day map the editor and hours
 // card render from; days with no row are closed (day off).
-function buildDays(availability: BarberAvailability[]): Record<DayKey, DayHours> {
+function buildDays(
+  availability: BarberAvailability[],
+): Record<DayKey, DayHours> {
   return Object.fromEntries(
     DAY_KEYS.map((k) => {
       const row = availability.find((a) => a.dayOfWeek === k);
@@ -138,10 +144,12 @@ export function DashboardClient({
   profile,
   appointments,
   availability,
+  salon,
 }: {
   profile: BarberProfile & { user: DbUser };
   appointments: AppointmentWithClient[];
   availability: BarberAvailability[];
+  salon: SalonInfo | null;
 }) {
   const router = useRouter();
   const { signOut } = useClerk();
@@ -152,14 +160,19 @@ export function DashboardClient({
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [requestError, setRequestError] = useState<string | null>(null);
 
-  // New requests arrive while the barber has the dashboard open: re-fetch the
-  // server data every 30s (only while the tab is visible).
+  // A co-worker just validated by the salon owner: one-time welcome notice
+  // (dismissal remembered per device).
+  const welcomeKey = `hajjemi:welcome:${profile.id}`;
+  const [showWelcome, setShowWelcome] = useState(false);
   useEffect(() => {
-    const id = setInterval(() => {
-      if (document.visibilityState === "visible") router.refresh();
-    }, 30_000);
-    return () => clearInterval(id);
-  }, [router]);
+    if (salon?.role === "member" && !localStorage.getItem(welcomeKey)) {
+      setShowWelcome(true);
+    }
+  }, [salon, welcomeKey]);
+  function dismissWelcome() {
+    localStorage.setItem(welcomeKey, "1");
+    setShowWelcome(false);
+  }
 
   const [optimisticAppointments, applyStatus] = useOptimistic(
     appointments,
@@ -188,7 +201,11 @@ export function DashboardClient({
   }
 
   const [optimisticContact, applyContact] = useOptimistic(
-    { phone: profile.user.phone ?? "", email: profile.user.email ?? "",address: profile.address ?? "" },
+    {
+      phone: profile.user.phone ?? "",
+      email: profile.user.email ?? "",
+      address: profile.address ?? "",
+    },
     (_state, patch: { phone: string; email: string; address: string }) => patch,
   );
   const [optimisticDays, applyDays] = useOptimistic(
@@ -337,26 +354,7 @@ export function DashboardClient({
       {/* Top App Bar */}
       <header className="bg-surface px-container-margin py-base sticky top-0 z-40 flex h-16 w-full items-center justify-between shadow-sm">
         <div className="mx-auto flex w-full max-w-7xl items-center justify-between">
-          <div className="gap-base flex items-center">
-            <button
-              type="button"
-              aria-label={t.nav.profile}
-              onClick={() => setView("profile")}
-            >
-              <Avatar className="border-primary/20 size-10 cursor-pointer border transition-opacity hover:opacity-80">
-                <AvatarImage
-                  alt="Portrait du barbier"
-                  src={optimisticProfile.avatarUrl ?? BARBER_AVATAR}
-                />
-                <AvatarFallback>
-                  {optimisticProfile.businessName[0]}
-                </AvatarFallback>
-              </Avatar>
-            </button>
-            <span className="font-headline-md text-headline-md text-primary font-bold">
-              {optimisticProfile.businessName}
-            </span>
-          </div>
+          <LogoWithName size="sm" />
           <nav className="gap-stack-lg hidden items-center md:flex">
             {navItems.map((item) => (
               <button
@@ -385,11 +383,61 @@ export function DashboardClient({
             >
               {t.switchTo}
             </button>
+            <button
+              type="button"
+              aria-label={t.nav.profile}
+              onClick={() => setView("profile")}
+            >
+              <Avatar className="border-primary/20 size-10 cursor-pointer border transition-opacity hover:opacity-80">
+                <AvatarImage
+                  alt="Portrait du barbier"
+                  src={optimisticProfile.avatarUrl ?? BARBER_AVATAR}
+                />
+                <AvatarFallback>
+                  {optimisticProfile.businessName[0]}
+                </AvatarFallback>
+              </Avatar>
+            </button>
           </div>
         </div>
       </header>
 
       <main className="px-container-margin pt-stack-lg mx-auto min-h-screen w-full max-w-7xl pb-20 md:pb-12">
+        {/* New requests arrive while the dashboard is open. */}
+        <AutoRefresh ms={30_000} />
+
+        {showWelcome && salon?.role === "member" && (
+          <Card
+            role="status"
+            className="border-primary/40 bg-primary/10 p-gutter mb-stack-lg gap-stack-sm relative rounded-xl border"
+          >
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={t.dismiss}
+              onClick={dismissWelcome}
+              className="text-on-surface-variant absolute top-2 right-2"
+            >
+              <X className="size-4" />
+            </Button>
+            <p className="font-headline-md text-headline-md flex items-center gap-2 pr-8">
+              <Bell className="text-primary size-5 shrink-0" />
+              {t.welcomeTitle(salon.salonName)}
+            </p>
+            <p className="font-body-md text-on-surface-variant">
+              {t.welcomeBody}
+            </p>
+            <Button
+              onClick={() => {
+                dismissWelcome();
+                setView("profile");
+              }}
+              className="bg-primary text-on-primary h-auto self-start rounded-lg px-4 py-2 font-bold"
+            >
+              {t.welcomeCta}
+            </Button>
+          </Card>
+        )}
         {/* View: Dashboard */}
         {view === "dashboard" && (
           <section>
@@ -617,12 +665,17 @@ export function DashboardClient({
                     alt={`Portrait de ${profile.user.name}`}
                     src={optimisticProfile.avatarUrl ?? BARBER_PROFILE_PORTRAIT}
                   />
-                  <AvatarFallback>{optimisticProfile.businessName[0]}</AvatarFallback>
+                  <AvatarFallback>
+                    {optimisticProfile.businessName[0]}
+                  </AvatarFallback>
                 </Avatar>
                 <div className="text-center">
                   <h2 className="font-headline-lg text-headline-lg">
                     {optimisticProfile.businessName}
                   </h2>
+                  <p className="font-body-md text-body-md text-on-surface">
+                    {profile.user.name}
+                  </p>
                   <p
                     className={`font-label-md tracking-widest uppercase ${PLAN_BADGE[optimisticProfile.planType]}`}
                   >
@@ -677,7 +730,7 @@ export function DashboardClient({
                     {optimisticContact.email || "—"}
                   </span>
                 </div>
-                 <div className="text-body-md flex items-center justify-between gap-2">
+                <div className="text-body-md flex items-center justify-between gap-2">
                   <span className="text-on-surface-variant flex items-center gap-2">
                     <Home className="size-4" />
                     {t.addressLabel}
@@ -698,10 +751,7 @@ export function DashboardClient({
                 {DAY_KEYS.map((k, i) => {
                   const d = optimisticDays[k];
                   return (
-                    <div
-                      key={k}
-                      className="text-body-md flex justify-between"
-                    >
+                    <div key={k} className="text-body-md flex justify-between">
                       <span className="text-on-surface-variant">
                         {t.days[i]}
                       </span>
@@ -717,6 +767,8 @@ export function DashboardClient({
                 })}
               </div>
             </Card>
+
+            {salon && <SalonTeamCard salon={salon} lang={lang} />}
 
             <Button
               variant="outline"

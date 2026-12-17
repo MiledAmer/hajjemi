@@ -6,6 +6,7 @@ import { useMemo, useState, useTransition } from "react";
 import { Bell, Calendar, Scissors, Search, User } from "lucide-react";
 
 import { Card } from "@/components/ui/card";
+import { LogoWithName } from "@/components/logo";
 import {
   Dialog,
   DialogContent,
@@ -166,11 +167,7 @@ export function AppointmentsClient({
     <div className="bg-background text-on-background min-h-screen pb-24">
       <header className="bg-surface sticky top-0 z-40 w-full shadow-sm">
         <div className="px-container-margin mx-auto flex h-16 w-full max-w-7xl items-center justify-between">
-          <div className="flex items-center gap-4">
-            <h1 className="font-headline-lg-mobile text-headline-lg-mobile text-primary font-bold tracking-tighter">
-              {t.title}
-            </h1>
-          </div>
+          <LogoWithName size="sm" />
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -268,6 +265,9 @@ export function AppointmentsClient({
       </Dialog>
 
       <main className="px-container-margin pt-stack-lg mx-auto w-full max-w-4xl">
+        <h1 className="font-headline-lg-mobile text-headline-lg-mobile text-primary mb-stack-lg font-bold tracking-tighter">
+          {t.title}
+        </h1>
         <p className="text-on-surface-variant font-body-md mb-section-gap">
           {t.subtitle}
         </p>
@@ -304,9 +304,11 @@ export function AppointmentsClient({
                               <div className="text-primary flex items-center gap-1">
                                 <Scissors className="size-3.5" />
                                 <span className="font-label-sm text-label-sm">
-                                  {GOVERNORATE_LABELS[
-                                    appointment.barber.governorate
-                                  ]}
+                                  {
+                                    GOVERNORATE_LABELS[
+                                      appointment.barber.governorate
+                                    ]
+                                  }
                                 </span>
                               </div>
                             </div>
@@ -359,9 +361,7 @@ export function AppointmentsClient({
             className="bg-primary-container text-on-primary-container hover:text-primary flex min-w-16 flex-col items-center justify-center rounded-full px-4 py-1 transition-all duration-200 active:translate-y-0.5"
           >
             <Calendar className="mb-1 size-5" />
-            <span className="font-label-sm text-label-sm">
-              {t.navBookings}
-            </span>
+            <span className="font-label-sm text-label-sm">{t.navBookings}</span>
           </Link>
           <Link
             href="/account"

@@ -36,7 +36,11 @@ export async function getLoginState() {
   if (!userId) return null;
   const user = await db.user.findUnique({ where: { clerkId: userId } });
   return {
-    role: user?.role === "BARBER" ? ("barbier" as const) : ("client" as const),
+    // Guests land in the barber area too, which shows them a waiting screen.
+    role:
+      user?.role === "BARBER" || user?.role === "GUEST"
+        ? ("barbier" as const)
+        : ("client" as const),
     verified: await isPhoneVerified(userId),
   };
 }

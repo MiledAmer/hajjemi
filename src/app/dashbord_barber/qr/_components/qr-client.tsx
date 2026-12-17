@@ -6,6 +6,7 @@ import { ArrowLeft, Camera, Download, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { LogoWithName } from "@/components/logo";
 import { renderQrPoster } from "@/lib/qr-poster";
 
 export function QrClient({
@@ -53,9 +54,11 @@ export function QrClient({
   useEffect(() => {
     if (!scanning) return;
     const Detector = (
-      window as unknown as { BarcodeDetector?: new (o: object) => {
-        detect: (s: CanvasImageSource) => Promise<{ rawValue: string }[]>;
-      } }
+      window as unknown as {
+        BarcodeDetector?: new (o: object) => {
+          detect: (s: CanvasImageSource) => Promise<{ rawValue: string }[]>;
+        };
+      }
     ).BarcodeDetector;
     if (!Detector) {
       setScanError("Scan non supporté sur ce navigateur.");
@@ -113,12 +116,13 @@ export function QrClient({
         <button type="button" aria-label="Retour" onClick={() => router.back()}>
           <ArrowLeft className="size-6" />
         </button>
-        <span className="font-headline-md text-headline-md">
-          Partager via QR Code
-        </span>
+        <LogoWithName size="sm" />
       </header>
 
       <main className="px-container-margin pt-stack-lg mx-auto w-full max-w-md pb-20">
+        <h1 className="font-headline-md text-headline-md mb-stack-md">
+          Partager via QR Code
+        </h1>
         <Card className="p-gutter gap-stack-lg flex flex-col items-center rounded-2xl">
           <p className="text-on-surface-variant font-body-md text-center">
             Affiche A4 prête à imprimer pour{" "}
@@ -137,12 +141,15 @@ export function QrClient({
             <div className="bg-surface-container aspect-[210/297] w-full max-w-72 animate-pulse rounded-lg" />
           )}
           {posterError && (
-            <p className="text-destructive font-body-md text-center" role="alert">
+            <p
+              className="text-destructive font-body-md text-center"
+              role="alert"
+            >
               {posterError}
             </p>
           )}
 
-          <p className="text-on-surface-variant font-label-sm break-all text-center">
+          <p className="text-on-surface-variant font-label-sm text-center break-all">
             {publicUrl}
           </p>
 

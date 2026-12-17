@@ -4,10 +4,10 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useClerk, useSignIn } from "@clerk/nextjs";
 
-import { Logo } from "@/components/logo";
+import { LogoWithName } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { OtpInput } from "@/components/ui/otp-input";
 import { Label } from "@/components/ui/label";
 import {
   checkBarberEmail,
@@ -18,6 +18,10 @@ import {
   verifyLoginCode,
   verifyPhoneLogin,
 } from "@/server/auth-sms";
+import {
+  addSalonMember,
+  requestSalonMemberCode,
+} from "@/server/barber-profiles";
 import { signupUser } from "@/server/users";
 import {
   clearPendingOtp,
@@ -42,6 +46,8 @@ function sentTo(p: PendingOtp) {
       return `Code envoyé par SMS au ${p.input.phone}.`;
     case "login-email":
       return `Code envoyé à ${p.email}.`;
+    case "salon-member":
+      return `Code envoyé par SMS au ${p.phone} : demandez-le à votre collaborateur.`;
     case "session":
       return p.phoneEnd
         ? `Code envoyé au numéro se terminant par ${p.phoneEnd}.`
@@ -58,6 +64,7 @@ export default function VerificationPage() {
   const [pending, setPending] = useState<PendingOtp | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [code, setCode] = useState("");
   const [busy, startTransition] = useTransition();
   const started = useRef(false);
 
@@ -110,6 +117,11 @@ export default function VerificationPage() {
         if (error) return error;
         break;
       }
+      case "salon-member": {
+        const { error } = await requestSalonMemberCode(p.phone);
+        if (error) return error;
+        break;
+      }
       case "login-email": {
         const check = await checkBarberEmail(p.email);
         if (check.error) return check.error;
@@ -155,6 +167,11 @@ export default function VerificationPage() {
         if (error) return error;
         break;
       }
+      case "salon-member": {
+        const { error } = await addSalonMember({ phone: p.phone, code });
+        if (error) return error;
+        break;
+      }
       case "login-email": {
         const { error } = await signIn.emailCode.verifyCode({ code });
         if (error || signIn.status !== "complete") return BAD_CODE;
@@ -179,9 +196,6 @@ export default function VerificationPage() {
 
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const code = (
-      (new FormData(e.currentTarget).get("code") as string) ?? ""
-    ).trim();
     if (!pending) return;
     if (!/^\d{6}$/.test(code)) {
       setError("Le code contient 6 chiffres.");
@@ -197,9 +211,15 @@ export default function VerificationPage() {
         await signOut({ redirectUrl: "/connexion" });
         return null;
       });
+    } else if (pending?.kind === "salon-member") {
+      router.push("/dashbord_barber");
     } else if (pending?.kind === "signup") {
       // The sign-up form refills itself from the pending entry.
-      router.push(`/inscription-${pending.input.role}`);
+      router.push(
+        pending.input.role === "client"
+          ? "/inscription-client"
+          : "/inscription-barbier",
+      );
     } else {
       router.push(`/connexion${window.location.search}`);
     }
@@ -212,7 +232,7 @@ export default function VerificationPage() {
       <main className="px-container-margin py-stack-lg z-10 w-full max-w-md">
         <header className="mb-section-gap flex flex-col items-center text-center">
           <h1 className="mb-gutter">
-            <Logo className="size-24" />
+            <LogoWithName size="lg" />
           </h1>
         </header>
 
@@ -236,16 +256,7 @@ export default function VerificationPage() {
                 <Label htmlFor="code">
                   {isEmail ? "Code reçu par e-mail" : "Code reçu par SMS"}
                 </Label>
-                <Input
-                  id="code"
-                  name="code"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  maxLength={6}
-                  placeholder="123456"
-                  autoFocus
-                  className="h-auto rounded-lg py-3"
-                />
+                <OtpInput id="code" value={code} onChange={setCode} autoFocus />
                 <button
                   type="button"
                   disabled={busy || !pending}
