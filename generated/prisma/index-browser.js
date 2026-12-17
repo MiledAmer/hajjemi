@@ -143,6 +143,7 @@ exports.Prisma.BarberProfileScalarFieldEnum = {
   avatarUrl: 'avatarUrl',
   coverImageUrl: 'coverImageUrl',
   planType: 'planType',
+  salonOwnerId: 'salonOwnerId',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 };
@@ -208,7 +209,8 @@ exports.Prisma.NullsOrder = {
 };
 exports.Role = exports.$Enums.Role = {
   CLIENT: 'CLIENT',
-  BARBER: 'BARBER'
+  BARBER: 'BARBER',
+  GUEST: 'GUEST'
 };
 
 exports.Governorate = exports.$Enums.Governorate = {

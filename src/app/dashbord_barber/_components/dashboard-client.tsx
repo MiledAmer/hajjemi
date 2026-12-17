@@ -31,6 +31,7 @@ import { respondToAppointment } from "@/server/appointments";
 import { setDailyHours } from "@/server/barber-availability";
 import { updateBarberProfile } from "@/server/barber-profiles";
 import { uploadImage } from "@/server/uploads";
+import { SalonTeamCard, type SalonInfo } from "./salon-team-card";
 import { updateBarberContact } from "@/server/users";
 import type {
   Appointment,
@@ -138,10 +139,12 @@ export function DashboardClient({
   profile,
   appointments,
   availability,
+  salon,
 }: {
   profile: BarberProfile & { user: DbUser };
   appointments: AppointmentWithClient[];
   availability: BarberAvailability[];
+  salon: SalonInfo | null;
 }) {
   const router = useRouter();
   const { signOut } = useClerk();
@@ -717,6 +720,8 @@ export function DashboardClient({
                 })}
               </div>
             </Card>
+
+            {salon && <SalonTeamCard salon={salon} lang={lang} />}
 
             <Button
               variant="outline"

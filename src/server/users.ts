@@ -1,35 +1,20 @@
 "use server";
 
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { clerkClient } from "@clerk/nextjs/server";
 import { z } from "zod";
 import { db } from "@/server/db";
 import { emailSchema } from "@/lib/email";
 import { personNameSchema, salonNameSchema } from "@/lib/name";
 import { getSessionUser } from "@/server/session";
+import { uniqueSlug } from "@/server/slug";
 import { codeRequestLimit, sendOtp, validateOtp } from "@/server/sms";
 import { markPhoneVerified } from "@/server/two-factor";
 import { DayOfWeek, Governorate, Role } from "../../generated/prisma";
 
-// "Salon Élégance" -> "salon-elegance"; a taken or non-Latin name gets a random
-// suffix. Not exported: every export of this file is a public endpoint.
-async function uniqueSlug(name: string) {
-  const base =
-    name
-      .normalize("NFD")
-      .replace(/\p{Diacritic}/gu, "")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "") || "barber";
-  const taken = await db.barberProfile.findUnique({
-    where: { slug: base },
-    select: { id: true },
-  });
-  return taken ? `${base}-${randomBytes(3).toString("hex")}` : base;
-}
-
 const signupSchema = z.object({
-  role: z.enum(["client", "barbier"]),
+  // "guest": a barber joining a salon, validated later by its owner.
+  role: z.enum(["client", "barbier", "guest"]),
   name: personNameSchema,
   phone: z
     .string()
@@ -149,7 +134,11 @@ export async function signupUser(input: z.infer<typeof signupSchema>) {
         email: data.email,
         name: data.name,
         phone: data.phone,
-        role: data.role === "barbier" ? Role.BARBER : Role.CLIENT,
+        role: {
+          client: Role.CLIENT,
+          barbier: Role.BARBER,
+          guest: Role.GUEST,
+        }[data.role],
       },
     });
     if (data.role === "barbier" && data.businessName && data.governorate) {

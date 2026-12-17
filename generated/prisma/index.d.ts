@@ -62,7 +62,8 @@ export type Otp = $Result.DefaultSelection<Prisma.$OtpPayload>
 export namespace $Enums {
   export const Role: {
   CLIENT: 'CLIENT',
-  BARBER: 'BARBER'
+  BARBER: 'BARBER',
+  GUEST: 'GUEST'
 };
 
 export type Role = (typeof Role)[keyof typeof Role]
@@ -1560,12 +1561,14 @@ export namespace Prisma {
    */
 
   export type BarberProfileCountOutputType = {
+    salonMembers: number
     availability: number
     appointments: number
     subscriptions: number
   }
 
   export type BarberProfileCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    salonMembers?: boolean | BarberProfileCountOutputTypeCountSalonMembersArgs
     availability?: boolean | BarberProfileCountOutputTypeCountAvailabilityArgs
     appointments?: boolean | BarberProfileCountOutputTypeCountAppointmentsArgs
     subscriptions?: boolean | BarberProfileCountOutputTypeCountSubscriptionsArgs
@@ -1580,6 +1583,13 @@ export namespace Prisma {
      * Select specific fields to fetch from the BarberProfileCountOutputType
      */
     select?: BarberProfileCountOutputTypeSelect<ExtArgs> | null
+  }
+
+  /**
+   * BarberProfileCountOutputType without action
+   */
+  export type BarberProfileCountOutputTypeCountSalonMembersArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: BarberProfileWhereInput
   }
 
   /**
@@ -2792,6 +2802,7 @@ export namespace Prisma {
     avatarUrl: string | null
     coverImageUrl: string | null
     planType: $Enums.PlanType | null
+    salonOwnerId: string | null
     createdAt: Date | null
     updatedAt: Date | null
   }
@@ -2807,6 +2818,7 @@ export namespace Prisma {
     avatarUrl: string | null
     coverImageUrl: string | null
     planType: $Enums.PlanType | null
+    salonOwnerId: string | null
     createdAt: Date | null
     updatedAt: Date | null
   }
@@ -2822,6 +2834,7 @@ export namespace Prisma {
     avatarUrl: number
     coverImageUrl: number
     planType: number
+    salonOwnerId: number
     createdAt: number
     updatedAt: number
     _all: number
@@ -2839,6 +2852,7 @@ export namespace Prisma {
     avatarUrl?: true
     coverImageUrl?: true
     planType?: true
+    salonOwnerId?: true
     createdAt?: true
     updatedAt?: true
   }
@@ -2854,6 +2868,7 @@ export namespace Prisma {
     avatarUrl?: true
     coverImageUrl?: true
     planType?: true
+    salonOwnerId?: true
     createdAt?: true
     updatedAt?: true
   }
@@ -2869,6 +2884,7 @@ export namespace Prisma {
     avatarUrl?: true
     coverImageUrl?: true
     planType?: true
+    salonOwnerId?: true
     createdAt?: true
     updatedAt?: true
     _all?: true
@@ -2957,6 +2973,7 @@ export namespace Prisma {
     avatarUrl: string | null
     coverImageUrl: string | null
     planType: $Enums.PlanType
+    salonOwnerId: string | null
     createdAt: Date
     updatedAt: Date
     _count: BarberProfileCountAggregateOutputType | null
@@ -2989,9 +3006,12 @@ export namespace Prisma {
     avatarUrl?: boolean
     coverImageUrl?: boolean
     planType?: boolean
+    salonOwnerId?: boolean
     createdAt?: boolean
     updatedAt?: boolean
     user?: boolean | UserDefaultArgs<ExtArgs>
+    salonOwner?: boolean | BarberProfile$salonOwnerArgs<ExtArgs>
+    salonMembers?: boolean | BarberProfile$salonMembersArgs<ExtArgs>
     availability?: boolean | BarberProfile$availabilityArgs<ExtArgs>
     appointments?: boolean | BarberProfile$appointmentsArgs<ExtArgs>
     subscriptions?: boolean | BarberProfile$subscriptionsArgs<ExtArgs>
@@ -3009,9 +3029,11 @@ export namespace Prisma {
     avatarUrl?: boolean
     coverImageUrl?: boolean
     planType?: boolean
+    salonOwnerId?: boolean
     createdAt?: boolean
     updatedAt?: boolean
     user?: boolean | UserDefaultArgs<ExtArgs>
+    salonOwner?: boolean | BarberProfile$salonOwnerArgs<ExtArgs>
   }, ExtArgs["result"]["barberProfile"]>
 
   export type BarberProfileSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
@@ -3025,9 +3047,11 @@ export namespace Prisma {
     avatarUrl?: boolean
     coverImageUrl?: boolean
     planType?: boolean
+    salonOwnerId?: boolean
     createdAt?: boolean
     updatedAt?: boolean
     user?: boolean | UserDefaultArgs<ExtArgs>
+    salonOwner?: boolean | BarberProfile$salonOwnerArgs<ExtArgs>
   }, ExtArgs["result"]["barberProfile"]>
 
   export type BarberProfileSelectScalar = {
@@ -3041,13 +3065,16 @@ export namespace Prisma {
     avatarUrl?: boolean
     coverImageUrl?: boolean
     planType?: boolean
+    salonOwnerId?: boolean
     createdAt?: boolean
     updatedAt?: boolean
   }
 
-  export type BarberProfileOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "userId" | "businessName" | "slug" | "bio" | "governorate" | "address" | "avatarUrl" | "coverImageUrl" | "planType" | "createdAt" | "updatedAt", ExtArgs["result"]["barberProfile"]>
+  export type BarberProfileOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "userId" | "businessName" | "slug" | "bio" | "governorate" | "address" | "avatarUrl" | "coverImageUrl" | "planType" | "salonOwnerId" | "createdAt" | "updatedAt", ExtArgs["result"]["barberProfile"]>
   export type BarberProfileInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     user?: boolean | UserDefaultArgs<ExtArgs>
+    salonOwner?: boolean | BarberProfile$salonOwnerArgs<ExtArgs>
+    salonMembers?: boolean | BarberProfile$salonMembersArgs<ExtArgs>
     availability?: boolean | BarberProfile$availabilityArgs<ExtArgs>
     appointments?: boolean | BarberProfile$appointmentsArgs<ExtArgs>
     subscriptions?: boolean | BarberProfile$subscriptionsArgs<ExtArgs>
@@ -3055,15 +3082,19 @@ export namespace Prisma {
   }
   export type BarberProfileIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     user?: boolean | UserDefaultArgs<ExtArgs>
+    salonOwner?: boolean | BarberProfile$salonOwnerArgs<ExtArgs>
   }
   export type BarberProfileIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     user?: boolean | UserDefaultArgs<ExtArgs>
+    salonOwner?: boolean | BarberProfile$salonOwnerArgs<ExtArgs>
   }
 
   export type $BarberProfilePayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     name: "BarberProfile"
     objects: {
       user: Prisma.$UserPayload<ExtArgs>
+      salonOwner: Prisma.$BarberProfilePayload<ExtArgs> | null
+      salonMembers: Prisma.$BarberProfilePayload<ExtArgs>[]
       availability: Prisma.$BarberAvailabilityPayload<ExtArgs>[]
       appointments: Prisma.$AppointmentPayload<ExtArgs>[]
       subscriptions: Prisma.$SubscriptionPayload<ExtArgs>[]
@@ -3089,6 +3120,12 @@ export namespace Prisma {
        * and billing history.
        */
       planType: $Enums.PlanType
+      /**
+       * Set when this barber works in the shop of an owner on the SALON plan
+       * (at most 2 per owner, see server/barber-profiles.ts). Each keeps their
+       * own profile, hours and appointments; the owner's public page lists them.
+       */
+      salonOwnerId: string | null
       createdAt: Date
       updatedAt: Date
     }, ExtArgs["result"]["barberProfile"]>
@@ -3486,6 +3523,8 @@ export namespace Prisma {
   export interface Prisma__BarberProfileClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
     readonly [Symbol.toStringTag]: "PrismaPromise"
     user<T extends UserDefaultArgs<ExtArgs> = {}>(args?: Subset<T, UserDefaultArgs<ExtArgs>>): Prisma__UserClient<$Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    salonOwner<T extends BarberProfile$salonOwnerArgs<ExtArgs> = {}>(args?: Subset<T, BarberProfile$salonOwnerArgs<ExtArgs>>): Prisma__BarberProfileClient<$Result.GetResult<Prisma.$BarberProfilePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+    salonMembers<T extends BarberProfile$salonMembersArgs<ExtArgs> = {}>(args?: Subset<T, BarberProfile$salonMembersArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$BarberProfilePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     availability<T extends BarberProfile$availabilityArgs<ExtArgs> = {}>(args?: Subset<T, BarberProfile$availabilityArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$BarberAvailabilityPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     appointments<T extends BarberProfile$appointmentsArgs<ExtArgs> = {}>(args?: Subset<T, BarberProfile$appointmentsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$AppointmentPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     subscriptions<T extends BarberProfile$subscriptionsArgs<ExtArgs> = {}>(args?: Subset<T, BarberProfile$subscriptionsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$SubscriptionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
@@ -3528,6 +3567,7 @@ export namespace Prisma {
     readonly avatarUrl: FieldRef<"BarberProfile", 'String'>
     readonly coverImageUrl: FieldRef<"BarberProfile", 'String'>
     readonly planType: FieldRef<"BarberProfile", 'PlanType'>
+    readonly salonOwnerId: FieldRef<"BarberProfile", 'String'>
     readonly createdAt: FieldRef<"BarberProfile", 'DateTime'>
     readonly updatedAt: FieldRef<"BarberProfile", 'DateTime'>
   }
@@ -3928,6 +3968,49 @@ export namespace Prisma {
      * Limit how many BarberProfiles to delete.
      */
     limit?: number
+  }
+
+  /**
+   * BarberProfile.salonOwner
+   */
+  export type BarberProfile$salonOwnerArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the BarberProfile
+     */
+    select?: BarberProfileSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the BarberProfile
+     */
+    omit?: BarberProfileOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: BarberProfileInclude<ExtArgs> | null
+    where?: BarberProfileWhereInput
+  }
+
+  /**
+   * BarberProfile.salonMembers
+   */
+  export type BarberProfile$salonMembersArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the BarberProfile
+     */
+    select?: BarberProfileSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the BarberProfile
+     */
+    omit?: BarberProfileOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: BarberProfileInclude<ExtArgs> | null
+    where?: BarberProfileWhereInput
+    orderBy?: BarberProfileOrderByWithRelationInput | BarberProfileOrderByWithRelationInput[]
+    cursor?: BarberProfileWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: BarberProfileScalarFieldEnum | BarberProfileScalarFieldEnum[]
   }
 
   /**
@@ -9443,6 +9526,7 @@ export namespace Prisma {
     avatarUrl: 'avatarUrl',
     coverImageUrl: 'coverImageUrl',
     planType: 'planType',
+    salonOwnerId: 'salonOwnerId',
     createdAt: 'createdAt',
     updatedAt: 'updatedAt'
   };
@@ -9774,9 +9858,12 @@ export namespace Prisma {
     avatarUrl?: StringNullableFilter<"BarberProfile"> | string | null
     coverImageUrl?: StringNullableFilter<"BarberProfile"> | string | null
     planType?: EnumPlanTypeFilter<"BarberProfile"> | $Enums.PlanType
+    salonOwnerId?: StringNullableFilter<"BarberProfile"> | string | null
     createdAt?: DateTimeFilter<"BarberProfile"> | Date | string
     updatedAt?: DateTimeFilter<"BarberProfile"> | Date | string
     user?: XOR<UserScalarRelationFilter, UserWhereInput>
+    salonOwner?: XOR<BarberProfileNullableScalarRelationFilter, BarberProfileWhereInput> | null
+    salonMembers?: BarberProfileListRelationFilter
     availability?: BarberAvailabilityListRelationFilter
     appointments?: AppointmentListRelationFilter
     subscriptions?: SubscriptionListRelationFilter
@@ -9793,9 +9880,12 @@ export namespace Prisma {
     avatarUrl?: SortOrderInput | SortOrder
     coverImageUrl?: SortOrderInput | SortOrder
     planType?: SortOrder
+    salonOwnerId?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
     user?: UserOrderByWithRelationInput
+    salonOwner?: BarberProfileOrderByWithRelationInput
+    salonMembers?: BarberProfileOrderByRelationAggregateInput
     availability?: BarberAvailabilityOrderByRelationAggregateInput
     appointments?: AppointmentOrderByRelationAggregateInput
     subscriptions?: SubscriptionOrderByRelationAggregateInput
@@ -9815,9 +9905,12 @@ export namespace Prisma {
     avatarUrl?: StringNullableFilter<"BarberProfile"> | string | null
     coverImageUrl?: StringNullableFilter<"BarberProfile"> | string | null
     planType?: EnumPlanTypeFilter<"BarberProfile"> | $Enums.PlanType
+    salonOwnerId?: StringNullableFilter<"BarberProfile"> | string | null
     createdAt?: DateTimeFilter<"BarberProfile"> | Date | string
     updatedAt?: DateTimeFilter<"BarberProfile"> | Date | string
     user?: XOR<UserScalarRelationFilter, UserWhereInput>
+    salonOwner?: XOR<BarberProfileNullableScalarRelationFilter, BarberProfileWhereInput> | null
+    salonMembers?: BarberProfileListRelationFilter
     availability?: BarberAvailabilityListRelationFilter
     appointments?: AppointmentListRelationFilter
     subscriptions?: SubscriptionListRelationFilter
@@ -9834,6 +9927,7 @@ export namespace Prisma {
     avatarUrl?: SortOrderInput | SortOrder
     coverImageUrl?: SortOrderInput | SortOrder
     planType?: SortOrder
+    salonOwnerId?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
     _count?: BarberProfileCountOrderByAggregateInput
@@ -9855,6 +9949,7 @@ export namespace Prisma {
     avatarUrl?: StringNullableWithAggregatesFilter<"BarberProfile"> | string | null
     coverImageUrl?: StringNullableWithAggregatesFilter<"BarberProfile"> | string | null
     planType?: EnumPlanTypeWithAggregatesFilter<"BarberProfile"> | $Enums.PlanType
+    salonOwnerId?: StringNullableWithAggregatesFilter<"BarberProfile"> | string | null
     createdAt?: DateTimeWithAggregatesFilter<"BarberProfile"> | Date | string
     updatedAt?: DateTimeWithAggregatesFilter<"BarberProfile"> | Date | string
   }
@@ -10267,6 +10362,8 @@ export namespace Prisma {
     createdAt?: Date | string
     updatedAt?: Date | string
     user: UserCreateNestedOneWithoutBarberProfileInput
+    salonOwner?: BarberProfileCreateNestedOneWithoutSalonMembersInput
+    salonMembers?: BarberProfileCreateNestedManyWithoutSalonOwnerInput
     availability?: BarberAvailabilityCreateNestedManyWithoutBarberInput
     appointments?: AppointmentCreateNestedManyWithoutBarberInput
     subscriptions?: SubscriptionCreateNestedManyWithoutBarberInput
@@ -10283,8 +10380,10 @@ export namespace Prisma {
     avatarUrl?: string | null
     coverImageUrl?: string | null
     planType?: $Enums.PlanType
+    salonOwnerId?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
+    salonMembers?: BarberProfileUncheckedCreateNestedManyWithoutSalonOwnerInput
     availability?: BarberAvailabilityUncheckedCreateNestedManyWithoutBarberInput
     appointments?: AppointmentUncheckedCreateNestedManyWithoutBarberInput
     subscriptions?: SubscriptionUncheckedCreateNestedManyWithoutBarberInput
@@ -10303,6 +10402,8 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     user?: UserUpdateOneRequiredWithoutBarberProfileNestedInput
+    salonOwner?: BarberProfileUpdateOneWithoutSalonMembersNestedInput
+    salonMembers?: BarberProfileUpdateManyWithoutSalonOwnerNestedInput
     availability?: BarberAvailabilityUpdateManyWithoutBarberNestedInput
     appointments?: AppointmentUpdateManyWithoutBarberNestedInput
     subscriptions?: SubscriptionUpdateManyWithoutBarberNestedInput
@@ -10319,8 +10420,10 @@ export namespace Prisma {
     avatarUrl?: NullableStringFieldUpdateOperationsInput | string | null
     coverImageUrl?: NullableStringFieldUpdateOperationsInput | string | null
     planType?: EnumPlanTypeFieldUpdateOperationsInput | $Enums.PlanType
+    salonOwnerId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    salonMembers?: BarberProfileUncheckedUpdateManyWithoutSalonOwnerNestedInput
     availability?: BarberAvailabilityUncheckedUpdateManyWithoutBarberNestedInput
     appointments?: AppointmentUncheckedUpdateManyWithoutBarberNestedInput
     subscriptions?: SubscriptionUncheckedUpdateManyWithoutBarberNestedInput
@@ -10337,6 +10440,7 @@ export namespace Prisma {
     avatarUrl?: string | null
     coverImageUrl?: string | null
     planType?: $Enums.PlanType
+    salonOwnerId?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
   }
@@ -10366,6 +10470,7 @@ export namespace Prisma {
     avatarUrl?: NullableStringFieldUpdateOperationsInput | string | null
     coverImageUrl?: NullableStringFieldUpdateOperationsInput | string | null
     planType?: EnumPlanTypeFieldUpdateOperationsInput | $Enums.PlanType
+    salonOwnerId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -10864,6 +10969,12 @@ export namespace Prisma {
     isNot?: UserWhereInput
   }
 
+  export type BarberProfileListRelationFilter = {
+    every?: BarberProfileWhereInput
+    some?: BarberProfileWhereInput
+    none?: BarberProfileWhereInput
+  }
+
   export type BarberAvailabilityListRelationFilter = {
     every?: BarberAvailabilityWhereInput
     some?: BarberAvailabilityWhereInput
@@ -10874,6 +10985,10 @@ export namespace Prisma {
     every?: SubscriptionWhereInput
     some?: SubscriptionWhereInput
     none?: SubscriptionWhereInput
+  }
+
+  export type BarberProfileOrderByRelationAggregateInput = {
+    _count?: SortOrder
   }
 
   export type BarberAvailabilityOrderByRelationAggregateInput = {
@@ -10895,6 +11010,7 @@ export namespace Prisma {
     avatarUrl?: SortOrder
     coverImageUrl?: SortOrder
     planType?: SortOrder
+    salonOwnerId?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
   }
@@ -10910,6 +11026,7 @@ export namespace Prisma {
     avatarUrl?: SortOrder
     coverImageUrl?: SortOrder
     planType?: SortOrder
+    salonOwnerId?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
   }
@@ -10925,6 +11042,7 @@ export namespace Prisma {
     avatarUrl?: SortOrder
     coverImageUrl?: SortOrder
     planType?: SortOrder
+    salonOwnerId?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
   }
@@ -11314,6 +11432,19 @@ export namespace Prisma {
     connect?: UserWhereUniqueInput
   }
 
+  export type BarberProfileCreateNestedOneWithoutSalonMembersInput = {
+    create?: XOR<BarberProfileCreateWithoutSalonMembersInput, BarberProfileUncheckedCreateWithoutSalonMembersInput>
+    connectOrCreate?: BarberProfileCreateOrConnectWithoutSalonMembersInput
+    connect?: BarberProfileWhereUniqueInput
+  }
+
+  export type BarberProfileCreateNestedManyWithoutSalonOwnerInput = {
+    create?: XOR<BarberProfileCreateWithoutSalonOwnerInput, BarberProfileUncheckedCreateWithoutSalonOwnerInput> | BarberProfileCreateWithoutSalonOwnerInput[] | BarberProfileUncheckedCreateWithoutSalonOwnerInput[]
+    connectOrCreate?: BarberProfileCreateOrConnectWithoutSalonOwnerInput | BarberProfileCreateOrConnectWithoutSalonOwnerInput[]
+    createMany?: BarberProfileCreateManySalonOwnerInputEnvelope
+    connect?: BarberProfileWhereUniqueInput | BarberProfileWhereUniqueInput[]
+  }
+
   export type BarberAvailabilityCreateNestedManyWithoutBarberInput = {
     create?: XOR<BarberAvailabilityCreateWithoutBarberInput, BarberAvailabilityUncheckedCreateWithoutBarberInput> | BarberAvailabilityCreateWithoutBarberInput[] | BarberAvailabilityUncheckedCreateWithoutBarberInput[]
     connectOrCreate?: BarberAvailabilityCreateOrConnectWithoutBarberInput | BarberAvailabilityCreateOrConnectWithoutBarberInput[]
@@ -11333,6 +11464,13 @@ export namespace Prisma {
     connectOrCreate?: SubscriptionCreateOrConnectWithoutBarberInput | SubscriptionCreateOrConnectWithoutBarberInput[]
     createMany?: SubscriptionCreateManyBarberInputEnvelope
     connect?: SubscriptionWhereUniqueInput | SubscriptionWhereUniqueInput[]
+  }
+
+  export type BarberProfileUncheckedCreateNestedManyWithoutSalonOwnerInput = {
+    create?: XOR<BarberProfileCreateWithoutSalonOwnerInput, BarberProfileUncheckedCreateWithoutSalonOwnerInput> | BarberProfileCreateWithoutSalonOwnerInput[] | BarberProfileUncheckedCreateWithoutSalonOwnerInput[]
+    connectOrCreate?: BarberProfileCreateOrConnectWithoutSalonOwnerInput | BarberProfileCreateOrConnectWithoutSalonOwnerInput[]
+    createMany?: BarberProfileCreateManySalonOwnerInputEnvelope
+    connect?: BarberProfileWhereUniqueInput | BarberProfileWhereUniqueInput[]
   }
 
   export type BarberAvailabilityUncheckedCreateNestedManyWithoutBarberInput = {
@@ -11370,6 +11508,30 @@ export namespace Prisma {
     upsert?: UserUpsertWithoutBarberProfileInput
     connect?: UserWhereUniqueInput
     update?: XOR<XOR<UserUpdateToOneWithWhereWithoutBarberProfileInput, UserUpdateWithoutBarberProfileInput>, UserUncheckedUpdateWithoutBarberProfileInput>
+  }
+
+  export type BarberProfileUpdateOneWithoutSalonMembersNestedInput = {
+    create?: XOR<BarberProfileCreateWithoutSalonMembersInput, BarberProfileUncheckedCreateWithoutSalonMembersInput>
+    connectOrCreate?: BarberProfileCreateOrConnectWithoutSalonMembersInput
+    upsert?: BarberProfileUpsertWithoutSalonMembersInput
+    disconnect?: BarberProfileWhereInput | boolean
+    delete?: BarberProfileWhereInput | boolean
+    connect?: BarberProfileWhereUniqueInput
+    update?: XOR<XOR<BarberProfileUpdateToOneWithWhereWithoutSalonMembersInput, BarberProfileUpdateWithoutSalonMembersInput>, BarberProfileUncheckedUpdateWithoutSalonMembersInput>
+  }
+
+  export type BarberProfileUpdateManyWithoutSalonOwnerNestedInput = {
+    create?: XOR<BarberProfileCreateWithoutSalonOwnerInput, BarberProfileUncheckedCreateWithoutSalonOwnerInput> | BarberProfileCreateWithoutSalonOwnerInput[] | BarberProfileUncheckedCreateWithoutSalonOwnerInput[]
+    connectOrCreate?: BarberProfileCreateOrConnectWithoutSalonOwnerInput | BarberProfileCreateOrConnectWithoutSalonOwnerInput[]
+    upsert?: BarberProfileUpsertWithWhereUniqueWithoutSalonOwnerInput | BarberProfileUpsertWithWhereUniqueWithoutSalonOwnerInput[]
+    createMany?: BarberProfileCreateManySalonOwnerInputEnvelope
+    set?: BarberProfileWhereUniqueInput | BarberProfileWhereUniqueInput[]
+    disconnect?: BarberProfileWhereUniqueInput | BarberProfileWhereUniqueInput[]
+    delete?: BarberProfileWhereUniqueInput | BarberProfileWhereUniqueInput[]
+    connect?: BarberProfileWhereUniqueInput | BarberProfileWhereUniqueInput[]
+    update?: BarberProfileUpdateWithWhereUniqueWithoutSalonOwnerInput | BarberProfileUpdateWithWhereUniqueWithoutSalonOwnerInput[]
+    updateMany?: BarberProfileUpdateManyWithWhereWithoutSalonOwnerInput | BarberProfileUpdateManyWithWhereWithoutSalonOwnerInput[]
+    deleteMany?: BarberProfileScalarWhereInput | BarberProfileScalarWhereInput[]
   }
 
   export type BarberAvailabilityUpdateManyWithoutBarberNestedInput = {
@@ -11412,6 +11574,20 @@ export namespace Prisma {
     update?: SubscriptionUpdateWithWhereUniqueWithoutBarberInput | SubscriptionUpdateWithWhereUniqueWithoutBarberInput[]
     updateMany?: SubscriptionUpdateManyWithWhereWithoutBarberInput | SubscriptionUpdateManyWithWhereWithoutBarberInput[]
     deleteMany?: SubscriptionScalarWhereInput | SubscriptionScalarWhereInput[]
+  }
+
+  export type BarberProfileUncheckedUpdateManyWithoutSalonOwnerNestedInput = {
+    create?: XOR<BarberProfileCreateWithoutSalonOwnerInput, BarberProfileUncheckedCreateWithoutSalonOwnerInput> | BarberProfileCreateWithoutSalonOwnerInput[] | BarberProfileUncheckedCreateWithoutSalonOwnerInput[]
+    connectOrCreate?: BarberProfileCreateOrConnectWithoutSalonOwnerInput | BarberProfileCreateOrConnectWithoutSalonOwnerInput[]
+    upsert?: BarberProfileUpsertWithWhereUniqueWithoutSalonOwnerInput | BarberProfileUpsertWithWhereUniqueWithoutSalonOwnerInput[]
+    createMany?: BarberProfileCreateManySalonOwnerInputEnvelope
+    set?: BarberProfileWhereUniqueInput | BarberProfileWhereUniqueInput[]
+    disconnect?: BarberProfileWhereUniqueInput | BarberProfileWhereUniqueInput[]
+    delete?: BarberProfileWhereUniqueInput | BarberProfileWhereUniqueInput[]
+    connect?: BarberProfileWhereUniqueInput | BarberProfileWhereUniqueInput[]
+    update?: BarberProfileUpdateWithWhereUniqueWithoutSalonOwnerInput | BarberProfileUpdateWithWhereUniqueWithoutSalonOwnerInput[]
+    updateMany?: BarberProfileUpdateManyWithWhereWithoutSalonOwnerInput | BarberProfileUpdateManyWithWhereWithoutSalonOwnerInput[]
+    deleteMany?: BarberProfileScalarWhereInput | BarberProfileScalarWhereInput[]
   }
 
   export type BarberAvailabilityUncheckedUpdateManyWithoutBarberNestedInput = {
@@ -11811,6 +11987,8 @@ export namespace Prisma {
     planType?: $Enums.PlanType
     createdAt?: Date | string
     updatedAt?: Date | string
+    salonOwner?: BarberProfileCreateNestedOneWithoutSalonMembersInput
+    salonMembers?: BarberProfileCreateNestedManyWithoutSalonOwnerInput
     availability?: BarberAvailabilityCreateNestedManyWithoutBarberInput
     appointments?: AppointmentCreateNestedManyWithoutBarberInput
     subscriptions?: SubscriptionCreateNestedManyWithoutBarberInput
@@ -11826,8 +12004,10 @@ export namespace Prisma {
     avatarUrl?: string | null
     coverImageUrl?: string | null
     planType?: $Enums.PlanType
+    salonOwnerId?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
+    salonMembers?: BarberProfileUncheckedCreateNestedManyWithoutSalonOwnerInput
     availability?: BarberAvailabilityUncheckedCreateNestedManyWithoutBarberInput
     appointments?: AppointmentUncheckedCreateNestedManyWithoutBarberInput
     subscriptions?: SubscriptionUncheckedCreateNestedManyWithoutBarberInput
@@ -11895,6 +12075,8 @@ export namespace Prisma {
     planType?: EnumPlanTypeFieldUpdateOperationsInput | $Enums.PlanType
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    salonOwner?: BarberProfileUpdateOneWithoutSalonMembersNestedInput
+    salonMembers?: BarberProfileUpdateManyWithoutSalonOwnerNestedInput
     availability?: BarberAvailabilityUpdateManyWithoutBarberNestedInput
     appointments?: AppointmentUpdateManyWithoutBarberNestedInput
     subscriptions?: SubscriptionUpdateManyWithoutBarberNestedInput
@@ -11910,8 +12092,10 @@ export namespace Prisma {
     avatarUrl?: NullableStringFieldUpdateOperationsInput | string | null
     coverImageUrl?: NullableStringFieldUpdateOperationsInput | string | null
     planType?: EnumPlanTypeFieldUpdateOperationsInput | $Enums.PlanType
+    salonOwnerId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    salonMembers?: BarberProfileUncheckedUpdateManyWithoutSalonOwnerNestedInput
     availability?: BarberAvailabilityUncheckedUpdateManyWithoutBarberNestedInput
     appointments?: AppointmentUncheckedUpdateManyWithoutBarberNestedInput
     subscriptions?: SubscriptionUncheckedUpdateManyWithoutBarberNestedInput
@@ -11978,6 +12162,97 @@ export namespace Prisma {
   export type UserCreateOrConnectWithoutBarberProfileInput = {
     where: UserWhereUniqueInput
     create: XOR<UserCreateWithoutBarberProfileInput, UserUncheckedCreateWithoutBarberProfileInput>
+  }
+
+  export type BarberProfileCreateWithoutSalonMembersInput = {
+    id?: string
+    businessName: string
+    slug: string
+    bio?: string | null
+    governorate: $Enums.Governorate
+    address?: string | null
+    avatarUrl?: string | null
+    coverImageUrl?: string | null
+    planType?: $Enums.PlanType
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    user: UserCreateNestedOneWithoutBarberProfileInput
+    salonOwner?: BarberProfileCreateNestedOneWithoutSalonMembersInput
+    availability?: BarberAvailabilityCreateNestedManyWithoutBarberInput
+    appointments?: AppointmentCreateNestedManyWithoutBarberInput
+    subscriptions?: SubscriptionCreateNestedManyWithoutBarberInput
+  }
+
+  export type BarberProfileUncheckedCreateWithoutSalonMembersInput = {
+    id?: string
+    userId: string
+    businessName: string
+    slug: string
+    bio?: string | null
+    governorate: $Enums.Governorate
+    address?: string | null
+    avatarUrl?: string | null
+    coverImageUrl?: string | null
+    planType?: $Enums.PlanType
+    salonOwnerId?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    availability?: BarberAvailabilityUncheckedCreateNestedManyWithoutBarberInput
+    appointments?: AppointmentUncheckedCreateNestedManyWithoutBarberInput
+    subscriptions?: SubscriptionUncheckedCreateNestedManyWithoutBarberInput
+  }
+
+  export type BarberProfileCreateOrConnectWithoutSalonMembersInput = {
+    where: BarberProfileWhereUniqueInput
+    create: XOR<BarberProfileCreateWithoutSalonMembersInput, BarberProfileUncheckedCreateWithoutSalonMembersInput>
+  }
+
+  export type BarberProfileCreateWithoutSalonOwnerInput = {
+    id?: string
+    businessName: string
+    slug: string
+    bio?: string | null
+    governorate: $Enums.Governorate
+    address?: string | null
+    avatarUrl?: string | null
+    coverImageUrl?: string | null
+    planType?: $Enums.PlanType
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    user: UserCreateNestedOneWithoutBarberProfileInput
+    salonMembers?: BarberProfileCreateNestedManyWithoutSalonOwnerInput
+    availability?: BarberAvailabilityCreateNestedManyWithoutBarberInput
+    appointments?: AppointmentCreateNestedManyWithoutBarberInput
+    subscriptions?: SubscriptionCreateNestedManyWithoutBarberInput
+  }
+
+  export type BarberProfileUncheckedCreateWithoutSalonOwnerInput = {
+    id?: string
+    userId: string
+    businessName: string
+    slug: string
+    bio?: string | null
+    governorate: $Enums.Governorate
+    address?: string | null
+    avatarUrl?: string | null
+    coverImageUrl?: string | null
+    planType?: $Enums.PlanType
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    salonMembers?: BarberProfileUncheckedCreateNestedManyWithoutSalonOwnerInput
+    availability?: BarberAvailabilityUncheckedCreateNestedManyWithoutBarberInput
+    appointments?: AppointmentUncheckedCreateNestedManyWithoutBarberInput
+    subscriptions?: SubscriptionUncheckedCreateNestedManyWithoutBarberInput
+  }
+
+  export type BarberProfileCreateOrConnectWithoutSalonOwnerInput = {
+    where: BarberProfileWhereUniqueInput
+    create: XOR<BarberProfileCreateWithoutSalonOwnerInput, BarberProfileUncheckedCreateWithoutSalonOwnerInput>
+  }
+
+  export type BarberProfileCreateManySalonOwnerInputEnvelope = {
+    data: BarberProfileCreateManySalonOwnerInput | BarberProfileCreateManySalonOwnerInput[]
+    skipDuplicates?: boolean
   }
 
   export type BarberAvailabilityCreateWithoutBarberInput = {
@@ -12103,6 +12378,90 @@ export namespace Prisma {
     appointmentsAsClient?: AppointmentUncheckedUpdateManyWithoutClientNestedInput
   }
 
+  export type BarberProfileUpsertWithoutSalonMembersInput = {
+    update: XOR<BarberProfileUpdateWithoutSalonMembersInput, BarberProfileUncheckedUpdateWithoutSalonMembersInput>
+    create: XOR<BarberProfileCreateWithoutSalonMembersInput, BarberProfileUncheckedCreateWithoutSalonMembersInput>
+    where?: BarberProfileWhereInput
+  }
+
+  export type BarberProfileUpdateToOneWithWhereWithoutSalonMembersInput = {
+    where?: BarberProfileWhereInput
+    data: XOR<BarberProfileUpdateWithoutSalonMembersInput, BarberProfileUncheckedUpdateWithoutSalonMembersInput>
+  }
+
+  export type BarberProfileUpdateWithoutSalonMembersInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    businessName?: StringFieldUpdateOperationsInput | string
+    slug?: StringFieldUpdateOperationsInput | string
+    bio?: NullableStringFieldUpdateOperationsInput | string | null
+    governorate?: EnumGovernorateFieldUpdateOperationsInput | $Enums.Governorate
+    address?: NullableStringFieldUpdateOperationsInput | string | null
+    avatarUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    coverImageUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    planType?: EnumPlanTypeFieldUpdateOperationsInput | $Enums.PlanType
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    user?: UserUpdateOneRequiredWithoutBarberProfileNestedInput
+    salonOwner?: BarberProfileUpdateOneWithoutSalonMembersNestedInput
+    availability?: BarberAvailabilityUpdateManyWithoutBarberNestedInput
+    appointments?: AppointmentUpdateManyWithoutBarberNestedInput
+    subscriptions?: SubscriptionUpdateManyWithoutBarberNestedInput
+  }
+
+  export type BarberProfileUncheckedUpdateWithoutSalonMembersInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    businessName?: StringFieldUpdateOperationsInput | string
+    slug?: StringFieldUpdateOperationsInput | string
+    bio?: NullableStringFieldUpdateOperationsInput | string | null
+    governorate?: EnumGovernorateFieldUpdateOperationsInput | $Enums.Governorate
+    address?: NullableStringFieldUpdateOperationsInput | string | null
+    avatarUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    coverImageUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    planType?: EnumPlanTypeFieldUpdateOperationsInput | $Enums.PlanType
+    salonOwnerId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    availability?: BarberAvailabilityUncheckedUpdateManyWithoutBarberNestedInput
+    appointments?: AppointmentUncheckedUpdateManyWithoutBarberNestedInput
+    subscriptions?: SubscriptionUncheckedUpdateManyWithoutBarberNestedInput
+  }
+
+  export type BarberProfileUpsertWithWhereUniqueWithoutSalonOwnerInput = {
+    where: BarberProfileWhereUniqueInput
+    update: XOR<BarberProfileUpdateWithoutSalonOwnerInput, BarberProfileUncheckedUpdateWithoutSalonOwnerInput>
+    create: XOR<BarberProfileCreateWithoutSalonOwnerInput, BarberProfileUncheckedCreateWithoutSalonOwnerInput>
+  }
+
+  export type BarberProfileUpdateWithWhereUniqueWithoutSalonOwnerInput = {
+    where: BarberProfileWhereUniqueInput
+    data: XOR<BarberProfileUpdateWithoutSalonOwnerInput, BarberProfileUncheckedUpdateWithoutSalonOwnerInput>
+  }
+
+  export type BarberProfileUpdateManyWithWhereWithoutSalonOwnerInput = {
+    where: BarberProfileScalarWhereInput
+    data: XOR<BarberProfileUpdateManyMutationInput, BarberProfileUncheckedUpdateManyWithoutSalonOwnerInput>
+  }
+
+  export type BarberProfileScalarWhereInput = {
+    AND?: BarberProfileScalarWhereInput | BarberProfileScalarWhereInput[]
+    OR?: BarberProfileScalarWhereInput[]
+    NOT?: BarberProfileScalarWhereInput | BarberProfileScalarWhereInput[]
+    id?: StringFilter<"BarberProfile"> | string
+    userId?: StringFilter<"BarberProfile"> | string
+    businessName?: StringFilter<"BarberProfile"> | string
+    slug?: StringFilter<"BarberProfile"> | string
+    bio?: StringNullableFilter<"BarberProfile"> | string | null
+    governorate?: EnumGovernorateFilter<"BarberProfile"> | $Enums.Governorate
+    address?: StringNullableFilter<"BarberProfile"> | string | null
+    avatarUrl?: StringNullableFilter<"BarberProfile"> | string | null
+    coverImageUrl?: StringNullableFilter<"BarberProfile"> | string | null
+    planType?: EnumPlanTypeFilter<"BarberProfile"> | $Enums.PlanType
+    salonOwnerId?: StringNullableFilter<"BarberProfile"> | string | null
+    createdAt?: DateTimeFilter<"BarberProfile"> | Date | string
+    updatedAt?: DateTimeFilter<"BarberProfile"> | Date | string
+  }
+
   export type BarberAvailabilityUpsertWithWhereUniqueWithoutBarberInput = {
     where: BarberAvailabilityWhereUniqueInput
     update: XOR<BarberAvailabilityUpdateWithoutBarberInput, BarberAvailabilityUncheckedUpdateWithoutBarberInput>
@@ -12188,6 +12547,8 @@ export namespace Prisma {
     createdAt?: Date | string
     updatedAt?: Date | string
     user: UserCreateNestedOneWithoutBarberProfileInput
+    salonOwner?: BarberProfileCreateNestedOneWithoutSalonMembersInput
+    salonMembers?: BarberProfileCreateNestedManyWithoutSalonOwnerInput
     appointments?: AppointmentCreateNestedManyWithoutBarberInput
     subscriptions?: SubscriptionCreateNestedManyWithoutBarberInput
   }
@@ -12203,8 +12564,10 @@ export namespace Prisma {
     avatarUrl?: string | null
     coverImageUrl?: string | null
     planType?: $Enums.PlanType
+    salonOwnerId?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
+    salonMembers?: BarberProfileUncheckedCreateNestedManyWithoutSalonOwnerInput
     appointments?: AppointmentUncheckedCreateNestedManyWithoutBarberInput
     subscriptions?: SubscriptionUncheckedCreateNestedManyWithoutBarberInput
   }
@@ -12238,6 +12601,8 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     user?: UserUpdateOneRequiredWithoutBarberProfileNestedInput
+    salonOwner?: BarberProfileUpdateOneWithoutSalonMembersNestedInput
+    salonMembers?: BarberProfileUpdateManyWithoutSalonOwnerNestedInput
     appointments?: AppointmentUpdateManyWithoutBarberNestedInput
     subscriptions?: SubscriptionUpdateManyWithoutBarberNestedInput
   }
@@ -12253,8 +12618,10 @@ export namespace Prisma {
     avatarUrl?: NullableStringFieldUpdateOperationsInput | string | null
     coverImageUrl?: NullableStringFieldUpdateOperationsInput | string | null
     planType?: EnumPlanTypeFieldUpdateOperationsInput | $Enums.PlanType
+    salonOwnerId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    salonMembers?: BarberProfileUncheckedUpdateManyWithoutSalonOwnerNestedInput
     appointments?: AppointmentUncheckedUpdateManyWithoutBarberNestedInput
     subscriptions?: SubscriptionUncheckedUpdateManyWithoutBarberNestedInput
   }
@@ -12303,6 +12670,8 @@ export namespace Prisma {
     createdAt?: Date | string
     updatedAt?: Date | string
     user: UserCreateNestedOneWithoutBarberProfileInput
+    salonOwner?: BarberProfileCreateNestedOneWithoutSalonMembersInput
+    salonMembers?: BarberProfileCreateNestedManyWithoutSalonOwnerInput
     availability?: BarberAvailabilityCreateNestedManyWithoutBarberInput
     subscriptions?: SubscriptionCreateNestedManyWithoutBarberInput
   }
@@ -12318,8 +12687,10 @@ export namespace Prisma {
     avatarUrl?: string | null
     coverImageUrl?: string | null
     planType?: $Enums.PlanType
+    salonOwnerId?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
+    salonMembers?: BarberProfileUncheckedCreateNestedManyWithoutSalonOwnerInput
     availability?: BarberAvailabilityUncheckedCreateNestedManyWithoutBarberInput
     subscriptions?: SubscriptionUncheckedCreateNestedManyWithoutBarberInput
   }
@@ -12390,6 +12761,8 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     user?: UserUpdateOneRequiredWithoutBarberProfileNestedInput
+    salonOwner?: BarberProfileUpdateOneWithoutSalonMembersNestedInput
+    salonMembers?: BarberProfileUpdateManyWithoutSalonOwnerNestedInput
     availability?: BarberAvailabilityUpdateManyWithoutBarberNestedInput
     subscriptions?: SubscriptionUpdateManyWithoutBarberNestedInput
   }
@@ -12405,8 +12778,10 @@ export namespace Prisma {
     avatarUrl?: NullableStringFieldUpdateOperationsInput | string | null
     coverImageUrl?: NullableStringFieldUpdateOperationsInput | string | null
     planType?: EnumPlanTypeFieldUpdateOperationsInput | $Enums.PlanType
+    salonOwnerId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    salonMembers?: BarberProfileUncheckedUpdateManyWithoutSalonOwnerNestedInput
     availability?: BarberAvailabilityUncheckedUpdateManyWithoutBarberNestedInput
     subscriptions?: SubscriptionUncheckedUpdateManyWithoutBarberNestedInput
   }
@@ -12424,6 +12799,8 @@ export namespace Prisma {
     createdAt?: Date | string
     updatedAt?: Date | string
     user: UserCreateNestedOneWithoutBarberProfileInput
+    salonOwner?: BarberProfileCreateNestedOneWithoutSalonMembersInput
+    salonMembers?: BarberProfileCreateNestedManyWithoutSalonOwnerInput
     availability?: BarberAvailabilityCreateNestedManyWithoutBarberInput
     appointments?: AppointmentCreateNestedManyWithoutBarberInput
   }
@@ -12439,8 +12816,10 @@ export namespace Prisma {
     avatarUrl?: string | null
     coverImageUrl?: string | null
     planType?: $Enums.PlanType
+    salonOwnerId?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
+    salonMembers?: BarberProfileUncheckedCreateNestedManyWithoutSalonOwnerInput
     availability?: BarberAvailabilityUncheckedCreateNestedManyWithoutBarberInput
     appointments?: AppointmentUncheckedCreateNestedManyWithoutBarberInput
   }
@@ -12474,6 +12853,8 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     user?: UserUpdateOneRequiredWithoutBarberProfileNestedInput
+    salonOwner?: BarberProfileUpdateOneWithoutSalonMembersNestedInput
+    salonMembers?: BarberProfileUpdateManyWithoutSalonOwnerNestedInput
     availability?: BarberAvailabilityUpdateManyWithoutBarberNestedInput
     appointments?: AppointmentUpdateManyWithoutBarberNestedInput
   }
@@ -12489,8 +12870,10 @@ export namespace Prisma {
     avatarUrl?: NullableStringFieldUpdateOperationsInput | string | null
     coverImageUrl?: NullableStringFieldUpdateOperationsInput | string | null
     planType?: EnumPlanTypeFieldUpdateOperationsInput | $Enums.PlanType
+    salonOwnerId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    salonMembers?: BarberProfileUncheckedUpdateManyWithoutSalonOwnerNestedInput
     availability?: BarberAvailabilityUncheckedUpdateManyWithoutBarberNestedInput
     appointments?: AppointmentUncheckedUpdateManyWithoutBarberNestedInput
   }
@@ -12543,6 +12926,21 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
+  export type BarberProfileCreateManySalonOwnerInput = {
+    id?: string
+    userId: string
+    businessName: string
+    slug: string
+    bio?: string | null
+    governorate: $Enums.Governorate
+    address?: string | null
+    avatarUrl?: string | null
+    coverImageUrl?: string | null
+    planType?: $Enums.PlanType
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
   export type BarberAvailabilityCreateManyBarberInput = {
     id?: string
     dayOfWeek: $Enums.DayOfWeek
@@ -12569,6 +12967,59 @@ export namespace Prisma {
     startedAt?: Date | string
     endsAt?: Date | string | null
     createdAt?: Date | string
+  }
+
+  export type BarberProfileUpdateWithoutSalonOwnerInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    businessName?: StringFieldUpdateOperationsInput | string
+    slug?: StringFieldUpdateOperationsInput | string
+    bio?: NullableStringFieldUpdateOperationsInput | string | null
+    governorate?: EnumGovernorateFieldUpdateOperationsInput | $Enums.Governorate
+    address?: NullableStringFieldUpdateOperationsInput | string | null
+    avatarUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    coverImageUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    planType?: EnumPlanTypeFieldUpdateOperationsInput | $Enums.PlanType
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    user?: UserUpdateOneRequiredWithoutBarberProfileNestedInput
+    salonMembers?: BarberProfileUpdateManyWithoutSalonOwnerNestedInput
+    availability?: BarberAvailabilityUpdateManyWithoutBarberNestedInput
+    appointments?: AppointmentUpdateManyWithoutBarberNestedInput
+    subscriptions?: SubscriptionUpdateManyWithoutBarberNestedInput
+  }
+
+  export type BarberProfileUncheckedUpdateWithoutSalonOwnerInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    businessName?: StringFieldUpdateOperationsInput | string
+    slug?: StringFieldUpdateOperationsInput | string
+    bio?: NullableStringFieldUpdateOperationsInput | string | null
+    governorate?: EnumGovernorateFieldUpdateOperationsInput | $Enums.Governorate
+    address?: NullableStringFieldUpdateOperationsInput | string | null
+    avatarUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    coverImageUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    planType?: EnumPlanTypeFieldUpdateOperationsInput | $Enums.PlanType
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    salonMembers?: BarberProfileUncheckedUpdateManyWithoutSalonOwnerNestedInput
+    availability?: BarberAvailabilityUncheckedUpdateManyWithoutBarberNestedInput
+    appointments?: AppointmentUncheckedUpdateManyWithoutBarberNestedInput
+    subscriptions?: SubscriptionUncheckedUpdateManyWithoutBarberNestedInput
+  }
+
+  export type BarberProfileUncheckedUpdateManyWithoutSalonOwnerInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    businessName?: StringFieldUpdateOperationsInput | string
+    slug?: StringFieldUpdateOperationsInput | string
+    bio?: NullableStringFieldUpdateOperationsInput | string | null
+    governorate?: EnumGovernorateFieldUpdateOperationsInput | $Enums.Governorate
+    address?: NullableStringFieldUpdateOperationsInput | string | null
+    avatarUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    coverImageUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    planType?: EnumPlanTypeFieldUpdateOperationsInput | $Enums.PlanType
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
   export type BarberAvailabilityUpdateWithoutBarberInput = {

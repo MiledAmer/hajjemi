@@ -70,6 +70,9 @@ export default function InscriptionBarbierPage() {
   const [submitting, startSubmit] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [cityChosen, setCityChosen] = useState(false);
+  // Guest barber: joins an existing salon, whose owner validates the account
+  // later. Name + phone only, no shop of their own.
+  const [guest, setGuest] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string | null>>(
     {},
   );
@@ -77,7 +80,10 @@ export default function InscriptionBarbierPage() {
   const [saved, setSaved] = useState<SignupInput | null>(null);
   useEffect(() => {
     const p = readPendingOtp();
-    if (p?.kind === "signup" && p.input.role === "barbier") setSaved(p.input);
+    if (p?.kind === "signup" && p.input.role !== "client") {
+      setSaved(p.input);
+      setGuest(p.input.role === "guest");
+    }
   }, []);
 
   function validateField(name: string, value: string) {
@@ -89,22 +95,25 @@ export default function InscriptionBarbierPage() {
     const form = new FormData(e.target as HTMLFormElement);
     const field = (name: string) => (form.get(name) as string) ?? "";
     const errors = Object.fromEntries(
-      Object.entries(validators).map(([name, check]) => [
-        name,
-        check(field(name)),
-      ]),
+      Object.entries(validators)
+        .filter(
+          ([name]) => !guest || name === "manager_name" || name === "phone",
+        )
+        .map(([name, check]) => [name, check(field(name))]),
     );
     setFieldErrors(errors);
     if (Object.values(errors).some(Boolean)) return;
-    const input: SignupInput = {
-      role: "barbier",
-      name: field("manager_name"),
-      phone: field("phone"),
-      email: field("email"),
-      businessName: field("salon_name"),
-      governorate: field("city") as Governorate,
-      address: field("address").trim() || undefined,
-    };
+    const input: SignupInput = guest
+      ? { role: "guest", name: field("manager_name"), phone: field("phone") }
+      : {
+          role: "barbier",
+          name: field("manager_name"),
+          phone: field("phone"),
+          email: field("email"),
+          businessName: field("salon_name"),
+          governorate: field("city") as Governorate,
+          address: field("address").trim() || undefined,
+        };
     startSubmit(async () => {
       try {
         // Validates the form and texts the code; the account is created on
@@ -155,12 +164,35 @@ export default function InscriptionBarbierPage() {
         {/* Welcome Hero */}
         <div className="mb-section-gap text-center">
           <h1 className="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-lg md:text-headline-lg text-on-background mb-stack-sm">
-            Devenez partenaire
+            {guest ? "Rejoignez votre salon" : "Devenez partenaire"}
           </h1>
           <p className="font-body-md text-body-md text-on-surface-variant mx-auto max-w-xs">
-            Rejoignez l&apos;élite des barbiers en Tunisie et gérez votre salon
-            avec précision.
+            {guest
+              ? "Créez votre compte, puis le propriétaire du salon vous ajoute à son équipe avec le code SMS que vous recevrez."
+              : "Rejoignez l'élite des barbiers en Tunisie et gérez votre salon avec précision."}
           </p>
+        </div>
+
+        <div className="mb-stack-md grid grid-cols-2 gap-2" role="group">
+          {[
+            { value: false, label: "Propriétaire de salon" },
+            { value: true, label: "Barbier invité" },
+          ].map((opt) => (
+            <Button
+              key={opt.label}
+              type="button"
+              variant={guest === opt.value ? "default" : "outline"}
+              aria-pressed={guest === opt.value}
+              onClick={() => {
+                setGuest(opt.value);
+                setFieldErrors({});
+                setError(null);
+              }}
+              className="h-auto rounded-lg py-3"
+            >
+              {opt.label}
+            </Button>
+          ))}
         </div>
 
         {/* Registration Form Card */}
@@ -173,30 +205,41 @@ export default function InscriptionBarbierPage() {
           >
             {/* Salon Identity Group */}
             <div className="space-y-stack-md">
-              <Label className="mb-1 block">Identité du Salon</Label>
-              <div className="gold-glow relative">
-                <Store className="text-on-surface-variant pointer-events-none absolute top-1/2 left-3 size-[20px] -translate-y-1/2" />
-                <Input
-                  name="salon_name"
-                  placeholder="Nom du salon"
-                  defaultValue={saved?.businessName}
-                  required
-                  type="text"
-                  aria-invalid={!!fieldErrors.salon_name}
-                  onBlur={(e) => validateField("salon_name", e.target.value)}
-                  className="h-auto rounded-lg py-3 pl-11"
-                />
-              </div>
-              {fieldErrors.salon_name && (
-                <p className="font-label-sm text-sm text-red-400" role="alert">
-                  {fieldErrors.salon_name}
-                </p>
+              <Label className="mb-1 block">
+                {guest ? "Identité" : "Identité du Salon"}
+              </Label>
+              {!guest && (
+                <>
+                  <div className="gold-glow relative">
+                    <Store className="text-on-surface-variant pointer-events-none absolute top-1/2 left-3 size-[20px] -translate-y-1/2" />
+                    <Input
+                      name="salon_name"
+                      placeholder="Nom du salon"
+                      defaultValue={saved?.businessName}
+                      required
+                      type="text"
+                      aria-invalid={!!fieldErrors.salon_name}
+                      onBlur={(e) =>
+                        validateField("salon_name", e.target.value)
+                      }
+                      className="h-auto rounded-lg py-3 pl-11"
+                    />
+                  </div>
+                  {fieldErrors.salon_name && (
+                    <p
+                      className="font-label-sm text-sm text-red-400"
+                      role="alert"
+                    >
+                      {fieldErrors.salon_name}
+                    </p>
+                  )}
+                </>
               )}
               <div className="gold-glow relative">
                 <User className="text-on-surface-variant pointer-events-none absolute top-1/2 left-3 size-[20px] -translate-y-1/2" />
                 <Input
                   name="manager_name"
-                  placeholder="Nom du responsable"
+                  placeholder={guest ? "Nom complet" : "Nom du responsable"}
                   defaultValue={saved?.name}
                   required
                   type="text"
@@ -214,47 +257,56 @@ export default function InscriptionBarbierPage() {
 
             {/* Contact & Location Group */}
             <div className="space-y-stack-md">
-              <Label className="mb-1 block">Localisation &amp; Contact</Label>
-              <div className="gold-glow relative">
-                <MapPin className="text-on-surface-variant pointer-events-none absolute top-1/2 left-3 z-10 size-[20px] -translate-y-1/2" />
-                <Select
-                  name="city"
-                  required
-                  defaultValue={saved?.governorate}
-                  onValueChange={(v) => {
-                    setCityChosen(true);
-                    validateField("city", String(v));
-                  }}
-                >
-                  <SelectTrigger className="h-auto w-full rounded-lg py-3 pl-11">
-                    <SelectValue placeholder="Ville (Tunisie)" />
-                  </SelectTrigger>
-                  <SelectContent className="max-h-64 overflow-y-auto">
-                    {cities.map((city) => (
-                      <SelectItem key={city.value} value={city.value}>
-                        {city.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              {fieldErrors.city && (
-                <p className="font-label-sm text-sm text-red-400" role="alert">
-                  {fieldErrors.city}
-                </p>
-              )}
-              {(cityChosen || saved) && (
-                <div className="gold-glow relative">
-                  <MapPin className="text-on-surface-variant pointer-events-none absolute top-1/2 left-3 size-[20px] -translate-y-1/2" />
-                  <Input
-                    name="address"
-                    placeholder="Adresse exacte (rue, quartier...)"
-                    defaultValue={saved?.address}
-                    type="text"
-                    autoComplete="street-address"
-                    className="h-auto rounded-lg py-3 pl-11"
-                  />
-                </div>
+              <Label className="mb-1 block">
+                {guest ? "Contact" : "Localisation & Contact"}
+              </Label>
+              {!guest && (
+                <>
+                  <div className="gold-glow relative">
+                    <MapPin className="text-on-surface-variant pointer-events-none absolute top-1/2 left-3 z-10 size-[20px] -translate-y-1/2" />
+                    <Select
+                      name="city"
+                      required
+                      defaultValue={saved?.governorate}
+                      onValueChange={(v) => {
+                        setCityChosen(true);
+                        validateField("city", String(v));
+                      }}
+                    >
+                      <SelectTrigger className="h-auto w-full rounded-lg py-3 pl-11">
+                        <SelectValue placeholder="Ville (Tunisie)" />
+                      </SelectTrigger>
+                      <SelectContent className="max-h-64 overflow-y-auto">
+                        {cities.map((city) => (
+                          <SelectItem key={city.value} value={city.value}>
+                            {city.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  {fieldErrors.city && (
+                    <p
+                      className="font-label-sm text-sm text-red-400"
+                      role="alert"
+                    >
+                      {fieldErrors.city}
+                    </p>
+                  )}
+                  {(cityChosen || saved) && (
+                    <div className="gold-glow relative">
+                      <MapPin className="text-on-surface-variant pointer-events-none absolute top-1/2 left-3 size-[20px] -translate-y-1/2" />
+                      <Input
+                        name="address"
+                        placeholder="Adresse exacte (rue, quartier...)"
+                        defaultValue={saved?.address}
+                        type="text"
+                        autoComplete="street-address"
+                        className="h-auto rounded-lg py-3 pl-11"
+                      />
+                    </div>
+                  )}
+                </>
               )}
               <div className="gold-glow relative">
                 <Phone className="text-on-surface-variant pointer-events-none absolute top-1/2 left-3 size-[20px] -translate-y-1/2" />
@@ -274,24 +326,31 @@ export default function InscriptionBarbierPage() {
                   {fieldErrors.phone}
                 </p>
               )}
-              <div className="gold-glow relative">
-                <Mail className="text-on-surface-variant pointer-events-none absolute top-1/2 left-3 size-[20px] -translate-y-1/2" />
-                <Input
-                  name="email"
-                  placeholder="Adresse e-mail"
-                  defaultValue={saved?.email}
-                  required
-                  type="email"
-                  autoComplete="email"
-                  aria-invalid={!!fieldErrors.email}
-                  onBlur={(e) => validateField("email", e.target.value)}
-                  className="h-auto rounded-lg py-3 pl-11"
-                />
-              </div>
-              {fieldErrors.email && (
-                <p className="font-label-sm text-sm text-red-400" role="alert">
-                  {fieldErrors.email}
-                </p>
+              {!guest && (
+                <>
+                  <div className="gold-glow relative">
+                    <Mail className="text-on-surface-variant pointer-events-none absolute top-1/2 left-3 size-[20px] -translate-y-1/2" />
+                    <Input
+                      name="email"
+                      placeholder="Adresse e-mail"
+                      defaultValue={saved?.email}
+                      required
+                      type="email"
+                      autoComplete="email"
+                      aria-invalid={!!fieldErrors.email}
+                      onBlur={(e) => validateField("email", e.target.value)}
+                      className="h-auto rounded-lg py-3 pl-11"
+                    />
+                  </div>
+                  {fieldErrors.email && (
+                    <p
+                      className="font-label-sm text-sm text-red-400"
+                      role="alert"
+                    >
+                      {fieldErrors.email}
+                    </p>
+                  )}
+                </>
               )}
             </div>
 

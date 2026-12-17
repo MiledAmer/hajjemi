@@ -12,7 +12,9 @@ export type PendingOtp =
   | { kind: "login-email"; email: string }
   // Clerk session without the SMS cookie; phoneEnd once the code is sent.
   | { kind: "session"; phoneEnd?: string }
-  | { kind: "signup"; input: SignupInput };
+  | { kind: "signup"; input: SignupInput }
+  // A salon owner validating a co-worker's account with the co-worker's code.
+  | { kind: "salon-member"; phone: string };
 
 const KEY = "hajjemi:otp";
 

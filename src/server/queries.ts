@@ -82,6 +82,18 @@ export async function getBarberProfile(slugOrId: string) {
   );
 }
 
+/// A salon owner and their co-workers, owner first. Public fields only.
+export function listSalonTeam(ownerId: string) {
+  return db.barberProfile.findMany({
+    where: { OR: [{ id: ownerId }, { salonOwnerId: ownerId }] },
+    select: { id: true, slug: true, avatarUrl: true, user: publicUser },
+    orderBy: [
+      { salonOwnerId: { sort: "asc", nulls: "first" } },
+      { createdAt: "asc" },
+    ],
+  });
+}
+
 // Accent- and case-insensitive so "beja"/"BÉJA" both match "Béja".
 const normalize = (s: string) =>
   s
@@ -103,6 +115,8 @@ export function searchBarberProfiles(input: {
     : [];
   return db.barberProfile.findMany({
     where: {
+      // Salon co-workers are only listed on their salon's page.
+      salonOwnerId: null,
       governorate: input.governorate,
       ...(query
         ? {

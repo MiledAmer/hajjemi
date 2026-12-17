@@ -18,6 +18,10 @@ import {
   verifyLoginCode,
   verifyPhoneLogin,
 } from "@/server/auth-sms";
+import {
+  addSalonMember,
+  requestSalonMemberCode,
+} from "@/server/barber-profiles";
 import { signupUser } from "@/server/users";
 import {
   clearPendingOtp,
@@ -42,6 +46,8 @@ function sentTo(p: PendingOtp) {
       return `Code envoyé par SMS au ${p.input.phone}.`;
     case "login-email":
       return `Code envoyé à ${p.email}.`;
+    case "salon-member":
+      return `Code envoyé par SMS au ${p.phone} : demandez-le à votre collaborateur.`;
     case "session":
       return p.phoneEnd
         ? `Code envoyé au numéro se terminant par ${p.phoneEnd}.`
@@ -110,6 +116,11 @@ export default function VerificationPage() {
         if (error) return error;
         break;
       }
+      case "salon-member": {
+        const { error } = await requestSalonMemberCode(p.phone);
+        if (error) return error;
+        break;
+      }
       case "login-email": {
         const check = await checkBarberEmail(p.email);
         if (check.error) return check.error;
@@ -155,6 +166,11 @@ export default function VerificationPage() {
         if (error) return error;
         break;
       }
+      case "salon-member": {
+        const { error } = await addSalonMember({ phone: p.phone, code });
+        if (error) return error;
+        break;
+      }
       case "login-email": {
         const { error } = await signIn.emailCode.verifyCode({ code });
         if (error || signIn.status !== "complete") return BAD_CODE;
@@ -197,9 +213,15 @@ export default function VerificationPage() {
         await signOut({ redirectUrl: "/connexion" });
         return null;
       });
+    } else if (pending?.kind === "salon-member") {
+      router.push("/dashbord_barber");
     } else if (pending?.kind === "signup") {
       // The sign-up form refills itself from the pending entry.
-      router.push(`/inscription-${pending.input.role}`);
+      router.push(
+        pending.input.role === "client"
+          ? "/inscription-client"
+          : "/inscription-barbier",
+      );
     } else {
       router.push(`/connexion${window.location.search}`);
     }
