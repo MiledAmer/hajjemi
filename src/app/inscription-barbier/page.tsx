@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { Mail, MapPin, Phone, RefreshCw, Store, User } from "lucide-react";
 
-import { Logo } from "@/components/logo";
+import { LogoWithName } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -149,7 +149,7 @@ export default function InscriptionBarbierPage() {
       {/* Header Section */}
       <header className="bg-background/80 fixed top-0 z-50 w-full backdrop-blur-md">
         <div className="px-container-margin mx-auto flex h-16 w-full max-w-7xl items-center justify-between">
-          <Logo className="size-10" />
+          <LogoWithName size="sm" />
           <Link
             className="font-label-md text-label-md text-on-surface-variant hover:text-primary transition-colors"
             href="/connexion"

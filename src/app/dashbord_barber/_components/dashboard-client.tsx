@@ -26,6 +26,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { LogoWithName } from "@/components/logo";
 import { dashboard as dashboardContent, useLang } from "@/lib/tounsi";
 import { respondToAppointment } from "@/server/appointments";
 import { setDailyHours } from "@/server/barber-availability";
@@ -117,7 +118,9 @@ function hhmmToMinutes(s: string) {
 
 // Availability rows (one per open day) → the 7-day map the editor and hours
 // card render from; days with no row are closed (day off).
-function buildDays(availability: BarberAvailability[]): Record<DayKey, DayHours> {
+function buildDays(
+  availability: BarberAvailability[],
+): Record<DayKey, DayHours> {
   return Object.fromEntries(
     DAY_KEYS.map((k) => {
       const row = availability.find((a) => a.dayOfWeek === k);
@@ -191,7 +194,11 @@ export function DashboardClient({
   }
 
   const [optimisticContact, applyContact] = useOptimistic(
-    { phone: profile.user.phone ?? "", email: profile.user.email ?? "",address: profile.address ?? "" },
+    {
+      phone: profile.user.phone ?? "",
+      email: profile.user.email ?? "",
+      address: profile.address ?? "",
+    },
     (_state, patch: { phone: string; email: string; address: string }) => patch,
   );
   const [optimisticDays, applyDays] = useOptimistic(
@@ -340,26 +347,7 @@ export function DashboardClient({
       {/* Top App Bar */}
       <header className="bg-surface px-container-margin py-base sticky top-0 z-40 flex h-16 w-full items-center justify-between shadow-sm">
         <div className="mx-auto flex w-full max-w-7xl items-center justify-between">
-          <div className="gap-base flex items-center">
-            <button
-              type="button"
-              aria-label={t.nav.profile}
-              onClick={() => setView("profile")}
-            >
-              <Avatar className="border-primary/20 size-10 cursor-pointer border transition-opacity hover:opacity-80">
-                <AvatarImage
-                  alt="Portrait du barbier"
-                  src={optimisticProfile.avatarUrl ?? BARBER_AVATAR}
-                />
-                <AvatarFallback>
-                  {optimisticProfile.businessName[0]}
-                </AvatarFallback>
-              </Avatar>
-            </button>
-            <span className="font-headline-md text-headline-md text-primary font-bold">
-              {optimisticProfile.businessName}
-            </span>
-          </div>
+          <LogoWithName size="sm" />
           <nav className="gap-stack-lg hidden items-center md:flex">
             {navItems.map((item) => (
               <button
@@ -387,6 +375,21 @@ export function DashboardClient({
               className="font-label-sm text-label-sm text-on-surface-variant hover:text-primary border-outline-variant rounded-full border px-3 py-1 transition-colors"
             >
               {t.switchTo}
+            </button>
+            <button
+              type="button"
+              aria-label={t.nav.profile}
+              onClick={() => setView("profile")}
+            >
+              <Avatar className="border-primary/20 size-10 cursor-pointer border transition-opacity hover:opacity-80">
+                <AvatarImage
+                  alt="Portrait du barbier"
+                  src={optimisticProfile.avatarUrl ?? BARBER_AVATAR}
+                />
+                <AvatarFallback>
+                  {optimisticProfile.businessName[0]}
+                </AvatarFallback>
+              </Avatar>
             </button>
           </div>
         </div>
@@ -620,12 +623,17 @@ export function DashboardClient({
                     alt={`Portrait de ${profile.user.name}`}
                     src={optimisticProfile.avatarUrl ?? BARBER_PROFILE_PORTRAIT}
                   />
-                  <AvatarFallback>{optimisticProfile.businessName[0]}</AvatarFallback>
+                  <AvatarFallback>
+                    {optimisticProfile.businessName[0]}
+                  </AvatarFallback>
                 </Avatar>
                 <div className="text-center">
                   <h2 className="font-headline-lg text-headline-lg">
                     {optimisticProfile.businessName}
                   </h2>
+                  <p className="font-body-md text-body-md text-on-surface">
+                    {profile.user.name}
+                  </p>
                   <p
                     className={`font-label-md tracking-widest uppercase ${PLAN_BADGE[optimisticProfile.planType]}`}
                   >
@@ -680,7 +688,7 @@ export function DashboardClient({
                     {optimisticContact.email || "—"}
                   </span>
                 </div>
-                 <div className="text-body-md flex items-center justify-between gap-2">
+                <div className="text-body-md flex items-center justify-between gap-2">
                   <span className="text-on-surface-variant flex items-center gap-2">
                     <Home className="size-4" />
                     {t.addressLabel}
@@ -701,10 +709,7 @@ export function DashboardClient({
                 {DAY_KEYS.map((k, i) => {
                   const d = optimisticDays[k];
                   return (
-                    <div
-                      key={k}
-                      className="text-body-md flex justify-between"
-                    >
+                    <div key={k} className="text-body-md flex justify-between">
                       <span className="text-on-surface-variant">
                         {t.days[i]}
                       </span>

@@ -7,6 +7,7 @@ import { useClerk } from "@clerk/nextjs";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card } from "@/components/ui/card";
+import { LogoWithName } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { clientAccount as content, useLang } from "@/lib/tounsi";
 import type { User as DbUser } from "../../../../generated/prisma";
@@ -21,11 +22,7 @@ export function AccountClient({ user }: { user: DbUser }) {
     <div className="bg-background text-on-background min-h-screen pb-24">
       <header className="bg-surface sticky top-0 z-40 w-full shadow-sm">
         <div className="px-container-margin mx-auto flex h-16 w-full max-w-7xl items-center justify-between">
-          <div className="flex items-center gap-4">
-            <h1 className="font-headline-lg-mobile text-headline-lg-mobile text-primary font-bold tracking-tighter">
-              {t.title}
-            </h1>
-          </div>
+          <LogoWithName size="sm" />
           <button
             type="button"
             onClick={toggleLang}
@@ -37,20 +34,18 @@ export function AccountClient({ user }: { user: DbUser }) {
       </header>
 
       <main className="px-container-margin pt-stack-lg mx-auto w-full max-w-xl">
+        <h1 className="font-headline-lg-mobile text-headline-lg-mobile text-primary mb-stack-lg font-bold tracking-tighter">
+          {t.title}
+        </h1>
         <Card className="p-gutter gap-stack-lg mb-section-gap relative overflow-hidden rounded-2xl">
           <div className="bg-primary/10 pointer-events-none absolute top-0 right-0 -mt-16 -mr-16 h-32 w-32 rounded-full blur-3xl" />
           <div className="gap-stack-md relative z-10 flex flex-col items-center">
             <Avatar className="border-primary size-24 border-2 p-1">
-              <AvatarImage
-                alt={user.name}
-                src={user.avatarUrl ?? undefined}
-              />
+              <AvatarImage alt={user.name} src={user.avatarUrl ?? undefined} />
               <AvatarFallback>{user.name[0]}</AvatarFallback>
             </Avatar>
             <div className="text-center">
-              <h2 className="font-headline-lg text-headline-lg">
-                {user.name}
-              </h2>
+              <h2 className="font-headline-lg text-headline-lg">{user.name}</h2>
               <p className="text-on-surface-variant font-label-md mt-1">
                 {t.memberSince(
                   new Date(user.createdAt).toLocaleDateString("fr-FR", {
@@ -101,9 +96,7 @@ export function AccountClient({ user }: { user: DbUser }) {
             className="text-on-surface-variant hover:text-primary flex w-16 flex-col items-center justify-center transition-all duration-200 active:translate-y-0.5"
           >
             <Calendar className="mb-1 size-5" />
-            <span className="font-label-sm text-label-sm">
-              {t.navBookings}
-            </span>
+            <span className="font-label-sm text-label-sm">{t.navBookings}</span>
           </Link>
           <Link
             href="/account"

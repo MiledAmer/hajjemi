@@ -14,7 +14,7 @@ import {
   MapPin,
 } from "lucide-react";
 
-import { Logo } from "@/components/logo";
+import { LogoWithName } from "@/components/logo";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -422,7 +422,7 @@ export function BarberProfileClient({
           >
             <ArrowLeft className="size-5" />
           </Button>
-          <Logo className="size-10" />
+          <LogoWithName size="sm" />
         </div>
         <div className="gap-stack-lg flex items-center">
           {navLinks.map((link) => (

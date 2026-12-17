@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { SignOutButton } from "@clerk/nextjs";
-import { Logo } from "@/components/logo";
+import { LogoWithName } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -61,7 +61,7 @@ export default async function DashboardBarberPage() {
 function GuestWaiting({ phone }: { phone: string | null }) {
   return (
     <div className="bg-background px-container-margin flex min-h-screen flex-col items-center justify-center">
-      <Logo className="mb-section-gap size-20" />
+      <LogoWithName size="lg" className="mb-section-gap" />
       <Card className="p-stack-lg gap-stack-md w-full max-w-md text-center">
         <h1 className="font-headline-md text-headline-md">
           En attente de votre salon
